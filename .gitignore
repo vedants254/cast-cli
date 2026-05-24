@@ -1,0 +1,80 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+.mypy_cache/
+.tox/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment and Secrets
+.env
+.env.local
+.env.*
+!.env.example
+*.local
+credentials*.json
+
+# Local reference checkout — not part of this fork.
+opencode/
+
+# OS-specific
+.DS_Store
+Thumbs.db
+*.swp
+
+# IDE-specific
+.vscode/
+.idea/
+.cursor/
+.history/
+*.sublime-project
+*.sublime-workspace
+
+# Tooling
+.serena/
+
+# UI (Node.js)
+ui/node_modules/
+ui/dist/
+ui/.cache/
+ui/*.local
+ui/.eslintcache
+ui/npm-debug.log*
+ui/yarn-debug.log*
+ui/yarn-error.log*
+
+# Docker
+.docker/
+
+# Eval (stale)
+eval/
+
+# Project-specific
+session_logs/
+/logs
+hf-agent-leaderboard/
+skills/
+.claude/
+*.jsonl
+*.csv
+
+# ML / Data
+data/
+datasets/
+models/
+checkpoint-*/
+runs/
+wandb/
+ui/tsconfig.tsbuildinfo

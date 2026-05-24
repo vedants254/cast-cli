@@ -1,0 +1,55 @@
+{
+  "version": "v1",
+  "allowed_families": [
+    "QLoRA",
+    "QLoRA + rsLoRA",
+    "QLoRA + DoRA"
+  ],
+  "score_weights": {
+    "literature_support": 0.14,
+    "dataset_fit": 0.19,
+    "model_family_fit": 0.14,
+    "hardware_fit": 0.16,
+    "implementation_confidence": 0.13,
+    "stability": 0.12,
+    "quality_efficiency_tradeoff": 0.12
+  },
+  "acceptance_thresholds": {
+    "min_confidence": 0.76,
+    "min_score_gap": 0.03,
+    "min_hardware_fit": 0.45,
+    "min_implementation_confidence": 0.72
+  },
+  "family_priors": {
+    "QLoRA": {
+      "literature_support": 0.84,
+      "implementation_confidence": 0.86,
+      "stability": 0.87,
+      "quality_efficiency_tradeoff": 0.82
+    },
+    "QLoRA + rsLoRA": {
+      "literature_support": 0.82,
+      "implementation_confidence": 0.8,
+      "stability": 0.82,
+      "quality_efficiency_tradeoff": 0.84
+    },
+    "QLoRA + DoRA": {
+      "literature_support": 0.78,
+      "implementation_confidence": 0.73,
+      "stability": 0.74,
+      "quality_efficiency_tradeoff": 0.76
+    }
+  },
+  "reflection_targets": [
+    "score_weights",
+    "acceptance_thresholds",
+    "family_priors",
+    "task_bias_rules",
+    "hardware_bias_rules"
+  ],
+  "notes": [
+    "Selector must stay inside the bounded three-family search space.",
+    "GEPA should optimize this policy artifact, not the live training job.",
+    "If the top score is not clearly defensible, require a tie-break pilot or reject launch."
+  ]
+}

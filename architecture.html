@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture & Flows — ML Intern Modal</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--surface:#0d1117;--surface2:#161b22;--surface3:#1c2333;
+  --border:#21262d;--border2:#30363d;
+  --text:#e6edf3;--text2:#c9d1d9;--text-dim:#8b949e;
+  --accent:#ffd700;--accent-glow:rgba(255,215,0,0.35);
+  --user:#58a6ff;--frontend:#7ee787;--state:#d2a8ff;--transport:#ffa657;
+  --api:#ff7b72;--backend:#f778ba;--agent:#79c0ff;--tool:#ffc83d;
+  --compute:#56d4dd;--external:#8b949e;--provider:#b392f0;
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;height:100vh}
+#app{display:grid;grid-template-rows:56px 1fr;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:linear-gradient(180deg,rgba(22,27,34,0.95),rgba(13,17,23,0.98));border-bottom:1px solid var(--border);z-index:10}
+.header-left{display:flex;align-items:baseline;gap:14px}
+.header-left h1{font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--user),var(--frontend),var(--state),var(--tool));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.header-left .sub{font-size:13px;color:var(--text-dim);font-weight:400}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--text-dim);padding:3px 8px;border-radius:4px;background:var(--surface2);border:1px solid var(--border)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+main{display:grid;grid-template-columns:1fr 370px;overflow:hidden}
+#diagram-wrap{overflow:auto;position:relative;background:radial-gradient(ellipse at 40% 40%,rgba(88,166,255,0.02),transparent 70%)}
+#diagram{width:100%;height:100%;min-height:600px;cursor:default}
+#sidebar{background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-section{padding:16px 20px;overflow-y:auto}
+.sidebar-section h3{font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--text-dim);margin-bottom:12px;text-transform:uppercase}
+#flows-section{flex-shrink:0;border-bottom:1px solid var(--border);max-height:45%}
+#steps-section{flex:1;overflow-y:auto}
+.flow-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;transition:all 0.2s;border:1px solid transparent;margin-bottom:4px}
+.flow-item:hover{background:var(--surface2);border-color:var(--border)}
+.flow-item.active{background:rgba(255,215,0,0.08);border-color:rgba(255,215,0,0.25)}
+.flow-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.flow-label{font-size:13px;font-weight:500;color:var(--text2)}
+.flow-item.active .flow-label{color:var(--accent)}
+.flow-desc{font-size:11px;color:var(--text-dim);margin-top:2px}
+.placeholder{color:var(--text-dim);font-size:13px;line-height:1.6;padding:8px 0}
+.step{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.step:last-child{border-bottom:none}
+.step-num{width:24px;height:24px;background:var(--accent);color:var(--bg);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;flex-shrink:0;margin-top:1px}
+.step-body{min-width:0}
+.step-text{font-size:13px;color:var(--text2);line-height:1.5}
+.step-ref{font-family:'JetBrains Mono','Fira Code','SF Mono',monospace;font-size:10.5px;color:var(--text-dim);display:inline-block;margin-top:5px;padding:2px 7px;background:var(--surface2);border-radius:4px;border:1px solid var(--border)}
+.node-detail{margin-bottom:16px}
+.node-detail h4{font-size:16px;font-weight:600;color:var(--text);margin-bottom:4px}
+.node-detail .detail-type{display:inline-block;font-size:10px;font-weight:600;letter-spacing:0.8px;padding:2px 8px;border-radius:4px;margin-bottom:8px;text-transform:uppercase}
+.node-detail .detail-sub{font-size:12px;color:var(--text-dim);margin-bottom:8px}
+.node-detail .detail-desc{font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:8px}
+.node-detail .detail-file{font-family:'JetBrains Mono','Fira Code','SF Mono',monospace;font-size:11px;color:var(--text-dim);padding:4px 8px;background:var(--surface2);border-radius:4px;display:inline-block;border:1px solid var(--border)}
+.detail-section{margin-top:14px}
+.detail-section h5{font-size:10px;font-weight:700;letter-spacing:1.2px;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase}
+.detail-link{font-size:13px;color:var(--user);cursor:pointer;padding:4px 0;transition:color 0.2s}
+.detail-link:hover{color:var(--accent)}
+.tooltip{position:fixed;background:var(--surface3);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;max-width:340px;font-size:12px;z-index:100;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,0.6);display:none;line-height:1.5}
+.tooltip.visible{display:block}
+.tooltip-title{font-weight:600;color:var(--text);margin-bottom:4px;font-size:13px}
+.tooltip-body{color:var(--text-dim)}
+/* SVG Styles */
+.layer-bg{transition:opacity 0.3s}
+.layer-label{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;fill:currentColor;opacity:0.25}
+.edge{fill:none;stroke:rgba(139,148,158,0.2);stroke-width:1.4;transition:stroke 0.3s,stroke-width 0.3s,opacity 0.3s}
+.edge.highlighted{stroke:var(--accent);stroke-width:2.5;opacity:1 !important}
+.edge.dimmed{opacity:0.06}
+.edge.return-path{stroke-dasharray:7 5}
+.node-bg{stroke-width:1.5;rx:8;ry:8;transition:stroke 0.3s,stroke-width 0.3s,filter 0.3s,opacity 0.3s;cursor:pointer}
+.node-label{text-anchor:middle;font-size:12px;font-weight:600;fill:var(--text);pointer-events:none}
+.node-sublabel{text-anchor:middle;font-size:9.5px;font-weight:400;fill:var(--text-dim);pointer-events:none}
+.node-group:hover .node-bg{stroke-width:2.2;filter:brightness(1.15)}
+.node-group.highlighted .node-bg{stroke:var(--accent) !important;stroke-width:2.5;filter:drop-shadow(0 0 8px var(--accent-glow))}
+.node-group.dimmed .node-bg{opacity:0.25}
+.node-group.dimmed .node-label,.node-group.dimmed .node-sublabel{opacity:0.25}
+.badge-circle{pointer-events:none}
+.badge-text{font-size:10px;font-weight:700;fill:var(--bg);text-anchor:middle;pointer-events:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="header-left">
+    <h1>ML Intern Modal</h1>
+    <span class="sub">Architecture & Flows</span>
+  </div>
+  <div class="legend" id="legend"></div>
+</header>
+<main>
+  <div id="diagram-wrap"><svg id="diagram" viewBox="0 0 1320 960" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <aside id="sidebar">
+    <div class="sidebar-section" id="flows-section"><h3>Flows</h3><div id="flows-list"></div></div>
+    <div class="sidebar-section" id="steps-section"><h3 id="steps-title">Details</h3><div id="steps-content"><p class="placeholder">Click a flow or node to explore the architecture.<br><br>Flows trace full request paths. Nodes show connections and code references.<br><br>Press <kbd style="padding:2px 6px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px">Esc</kbd> to clear selection.</p></div></div>
+  </aside>
+</main>
+</div>
+<div id="tooltip" class="tooltip"><div class="tooltip-title"></div><div class="tooltip-body"></div></div>
+<script>
+// =============================== DATA ===============================
+const COLORS={
+  user:{s:'#58a6ff',f:'rgba(88,166,255,0.12)'},
+  frontend:{s:'#7ee787',f:'rgba(126,231,135,0.12)'},
+  state:{s:'#d2a8ff',f:'rgba(210,168,255,0.12)'},
+  transport:{s:'#ffa657',f:'rgba(255,166,87,0.12)'},
+  api:{s:'#ff7b72',f:'rgba(255,123,114,0.12)'},
+  backend:{s:'#f778ba',f:'rgba(247,120,186,0.12)'},
+  agent:{s:'#79c0ff',f:'rgba(121,192,255,0.12)'},
+  tool:{s:'#ffc83d',f:'rgba(255,200,61,0.12)'},
+  compute:{s:'#56d4dd',f:'rgba(86,212,221,0.12)'},
+  external:{s:'#8b949e',f:'rgba(139,148,158,0.12)'},
+  provider:{s:'#b392f0',f:'rgba(179,146,240,0.12)'}
+};
+
+const LEGEND_LABELS={user:'User',frontend:'Frontend',state:'State',transport:'Transport',api:'API',backend:'Backend',agent:'Agent Core',tool:'Tool',compute:'Compute',external:'External',provider:'Provider'};
+
+const LAYERS=[
+  {label:'USER',y:0,h:90,c:'var(--user)'},
+  {label:'FRONTEND',y:90,h:102,c:'var(--frontend)'},
+  {label:'CLIENT STATE',y:192,h:103,c:'var(--state)'},
+  {label:'API LAYER',y:295,h:108,c:'var(--api)'},
+  {label:'SESSION MGMT',y:403,h:108,c:'var(--backend)'},
+  {label:'AGENT CORE',y:511,h:118,c:'var(--agent)'},
+  {label:'TOOL SYSTEM',y:629,h:122,c:'var(--tool)'},
+  {label:'COMPUTE & EXTERNAL',y:751,h:102,c:'var(--compute)'},
+  {label:'LLM PROVIDERS',y:853,h:107,c:'var(--provider)'}
+];
+
+const NODES=[
+  // Layer 0 — User
+  {id:'browser',label:'User Browser',type:'user',x:555,y:22,w:188,h:50,
+   desc:'The user\'s web browser running the React single-page application.',file:null},
+  // Layer 1 — Frontend Components
+  {id:'session_sidebar',label:'SessionSidebar',type:'frontend',x:55,y:118,w:162,h:50,
+   desc:'Lists sessions, allows creating/switching/deleting. Manages session lifecycle from the UI.',file:'frontend/src/components/SessionSidebar/SessionSidebar.tsx'},
+  {id:'chat_ui',label:'Chat Components',sub:'Input · Messages · Tools',type:'frontend',x:278,y:118,w:198,h:50,
+   desc:'ChatInput (message composition), MessageList (rendering), ToolCallGroup (approval UI), AssistantMessage (streaming display).',file:'frontend/src/components/Chat/'},
+  {id:'code_panel',label:'CodePanel',type:'frontend',x:537,y:118,w:140,h:50,
+   desc:'Right panel displaying code artifacts and job outputs. Supports editing scripts before execution approval.',file:'frontend/src/components/CodePanel/CodePanel.tsx'},
+  {id:'welcome_screen',label:'WelcomeScreen',type:'frontend',x:738,y:118,w:165,h:50,
+   desc:'Landing page shown when no active session. Provides quick-start guidance and example prompts.',file:'frontend/src/components/WelcomeScreen/WelcomeScreen.tsx'},
+  // Layer 2 — Client State
+  {id:'zustand',label:'Zustand Stores',sub:'session · agent · layout',type:'state',x:50,y:220,w:178,h:50,
+   desc:'sessionStore (session CRUD), agentStore (per-session processing/activity/panel state maps), layoutStore (sidebar/panel visibility).',file:'frontend/src/store/'},
+  {id:'use_agent_chat',label:'useAgentChat',type:'state',x:290,y:220,w:168,h:50,
+   desc:'Central hook wiring Vercel AI SDK useChat with SSE transport. Handles message persistence, tool approval, edit+regenerate, undo/truncate/compact, reconnection.',file:'frontend/src/hooks/useAgentChat.ts'},
+  {id:'sse_transport',label:'SSEChatTransport',type:'transport',x:520,y:220,w:186,h:50,
+   desc:'Custom SSE transport for Vercel AI SDK. Implements submit+stream pattern via POST /api/chat. Handles approval payloads and reconnection.',file:'frontend/src/lib/sse-chat-transport.ts'},
+  {id:'local_storage',label:'localStorage',type:'state',x:768,y:220,w:148,h:50,
+   desc:'Persists chat messages (chatMessageStore) and research data (researchStore) across page reloads.',file:'frontend/src/lib/chat-message-store.ts'},
+  // Layer 3 — API
+  {id:'fastapi',label:'FastAPI App',type:'api',x:65,y:328,w:148,h:50,
+   desc:'FastAPI application: CORS middleware, auth dependencies, static file serving, route mounting. Entry point for all HTTP requests.',file:'backend/main.py'},
+  {id:'auth_routes',label:'Auth Routes',sub:'OAuth 2.0',type:'api',x:278,y:328,w:148,h:50,
+   desc:'/auth/login (initiate), /auth/callback (token exchange), /auth/logout, /auth/status, /auth/me, /auth/org-membership.',file:'backend/routes/auth.py'},
+  {id:'agent_routes',label:'Agent API',sub:'REST + SSE',type:'api',x:490,y:328,w:165,h:50,
+   desc:'POST /api/chat (SSE), POST /api/submit, POST /api/approve, GET/POST /api/session, POST /api/interrupt, POST /api/undo, POST /api/compact.',file:'backend/routes/agent.py'},
+  {id:'hf_oauth',label:'HF OAuth',type:'external',x:718,y:328,w:148,h:50,
+   desc:'HuggingFace as OAuth 2.0 provider. Scopes: openid, profile, repos, jobs. Returns access token set as HttpOnly cookie.',file:null},
+  // Layer 4 — Session Management
+  {id:'session_manager',label:'SessionManager',type:'backend',x:175,y:436,w:190,h:50,
+   desc:'Global singleton: up to 200 concurrent sessions (10 per user). Creates Session + ToolRouter per session. Orchestrates submission and event routing.',file:'backend/session_manager.py'},
+  {id:'event_broadcaster',label:'EventBroadcaster',type:'backend',x:428,y:436,w:192,h:50,
+   desc:'Fans events from agent\'s event_queue to multiple SSE subscriber queues. Enables reconnection without missing events. One per session.',file:'backend/session_manager.py'},
+  {id:'queues',label:'Async Queues',sub:'submit · event',type:'backend',x:683,y:436,w:172,h:50,
+   desc:'asyncio.Queue pair: submission_queue (API → agent operations) and event_queue (agent → API events). Decouples request handling from agent processing.',file:'backend/session_manager.py'},
+  // Layer 5 — Agent Core
+  {id:'submission_loop',label:'submission_loop',type:'agent',x:42,y:545,w:178,h:50,
+   desc:'Main agent loop per session. Pulls from submission_queue, dispatches to process_submission. Handles USER_INPUT, EXEC_APPROVAL, UNDO, COMPACT, SHUTDOWN.',file:'agent/core/agent_loop.py:1284'},
+  {id:'handlers',label:'Handlers',sub:'run_agent · approval',type:'agent',x:282,y:545,w:158,h:50,
+   desc:'run_agent(): LLM call + tool execution loop. exec_approval(): batch approval processing. undo(): remove last turn. shutdown(): save + exit.',file:'agent/core/agent_loop.py:501'},
+  {id:'session_obj',label:'Session',type:'agent',x:502,y:545,w:130,h:50,
+   desc:'State: context_manager, tool_router, pending_approvals, sandbox ref, running_job_ids, turn counter, cancel flag, recipe selection state.',file:'agent/core/session.py'},
+  {id:'context_mgr',label:'ContextManager',type:'agent',x:694,y:545,w:180,h:50,
+   desc:'Conversation history with token budget. System prompt templating, message tracking, compact() removes oldest, truncate/undo operations.',file:'agent/context_manager/manager.py'},
+  {id:'doom_loop',label:'DoomLoop',type:'agent',x:936,y:545,w:140,h:50,
+   desc:'Detects infinite retry patterns in LLM tool calls by analyzing recent message history. Injects corrective prompt when loop detected.',file:'agent/core/doom_loop.py'},
+  // Layer 6 — Tool System
+  {id:'tool_router',label:'ToolRouter',type:'tool',x:12,y:660,w:148,h:50,
+   desc:'Routes calls to built-in handlers or MCP clients. Manages tool specs for LLM schema, validates recipe gates before job launch, async MCP lifecycle.',file:'agent/core/tools.py:141'},
+  {id:'sandbox_tools',label:'Sandbox Tools',sub:'create · bash · edit',type:'tool',x:192,y:660,w:156,h:50,
+   desc:'Interactive code execution: sandbox_create, bash, read, write, edit. Implementation varies by compute_backend (Modal Sandbox or HF Spaces).',file:'agent/tools/modal_sandbox_tool.py'},
+  {id:'jobs_tool',label:'hf_jobs',sub:'run · uv · docker',type:'tool',x:380,y:660,w:130,h:50,
+   desc:'Batch compute: run (Python+deps), uv (uv runner), Docker. Hardware: cpu-basic, a10g-small, a100-large. Requires recipe validation gate.',file:'agent/tools/modal_jobs_tool.py'},
+  {id:'research_tool',label:'Research Agent',type:'tool',x:542,y:660,w:155,h:50,
+   desc:'Independent LLM context sub-agent. Read-only tools: docs, papers, datasets, GitHub. Token budget tracking (WARN/STOP). Results returned to main agent.',file:'agent/tools/research_tool.py'},
+  {id:'hf_discovery',label:'HF Discovery',sub:'docs · papers · data',type:'tool',x:729,y:660,w:152,h:50,
+   desc:'explore_hf_docs (sitemap search), hf_docs_fetch (page reader), hf_papers (daily/search), hf_inspect_dataset (column stats, sample rows).',file:'agent/tools/docs_tools.py'},
+  {id:'plan_recipe',label:'Plan & Recipe',type:'tool',x:913,y:660,w:150,h:50,
+   desc:'plan: structured task decomposition. recipe_select: choose bounded training recipe. recipe_validate: smoke-test before launch.',file:'agent/tools/plan_tool.py'},
+  {id:'repo_tools',label:'Repo & Git',sub:'HF · GitHub',type:'tool',x:1095,y:660,w:148,h:50,
+   desc:'hf_repo_files (list/read/upload/delete), hf_repo_git (branches/tags/PRs), github_find_examples, github_list_repos, github_read_file.',file:'agent/tools/hf_repo_files_tool.py'},
+  // Layer 7 — Compute & External
+  {id:'modal_compute',label:'Modal',sub:'Sandbox · Functions',type:'compute',x:78,y:782,w:170,h:50,
+   desc:'Sandbox.create() for interactive shells (GPU optional). Function decorators for batch jobs. Image: Debian slim + git + uv + hf-hub. Per-sandbox volumes.',file:'agent/tools/modal_sandbox_tool.py'},
+  {id:'litellm',label:'LiteLLM',sub:'Multi-model router',type:'compute',x:310,y:782,w:152,h:50,
+   desc:'Routes to Anthropic (direct), HF Router (router.huggingface.co), Copilot (device-flow OAuth), any OpenAI-compatible endpoint. Retries, rate limits, 600s timeout.',file:'agent/core/agent_loop.py:53'},
+  {id:'hf_api',label:'HuggingFace API',type:'external',x:524,y:782,w:168,h:50,
+   desc:'huggingface_hub library: datasets, models, papers, repo operations, job management. Authenticated via user\'s HF_TOKEN or INFERENCE_TOKEN.',file:null},
+  {id:'github_api',label:'GitHub API',type:'external',x:754,y:782,w:148,h:50,
+   desc:'GitHub REST API for repository search, code example discovery, and file reading. Used by the repo_tools suite.',file:null},
+  {id:'mcp_servers',label:'MCP Servers',type:'external',x:964,y:782,w:158,h:50,
+   desc:'External MCP servers from mcpServers config. Tools dynamically registered on session start. Supports stdio and remote transports.',file:'agent/core/tools.py:179'},
+  // Layer 8 — LLM Providers
+  {id:'anthropic',label:'Anthropic',sub:'Claude',type:'provider',x:198,y:886,w:148,h:50,
+   desc:'Claude models (e.g., claude-sonnet-4-6). Primary recommended provider. Direct API key via ANTHROPIC_API_KEY env var.',file:null},
+  {id:'hf_router_p',label:'HF Router',sub:'Kimi · GLM · MiniMax',type:'provider',x:408,y:886,w:162,h:50,
+   desc:'HF Inference Router: Kimi K2.5, GLM 5, MiniMax M2.5. Endpoint: router.huggingface.co/{provider}/v3/openai. Token: INFERENCE_TOKEN.',file:'agent/core/agent_loop.py:53'},
+  {id:'copilot',label:'GitHub Copilot',type:'provider',x:632,y:886,w:168,h:50,
+   desc:'Device-flow OAuth integration. Short-lived session tokens (~25 min). Routes through Copilot\'s OpenAI-compatible chat API.',file:'agent/core/agent_loop.py:34'}
+];
+
+const EDGES=[
+  {from:'browser',to:'session_sidebar',flows:['session']},
+  {from:'browser',to:'chat_ui',flows:['msg','approval']},
+  {from:'browser',to:'code_panel',flows:['approval']},
+  {from:'browser',to:'welcome_screen',flows:['session']},
+  {from:'session_sidebar',to:'zustand',flows:['session']},
+  {from:'chat_ui',to:'use_agent_chat',flows:['msg','approval']},
+  {from:'code_panel',to:'zustand',flows:['approval']},
+  {from:'use_agent_chat',to:'zustand',flows:['msg']},
+  {from:'use_agent_chat',to:'sse_transport',flows:['msg','approval']},
+  {from:'use_agent_chat',to:'local_storage',flows:['msg']},
+  {from:'sse_transport',to:'agent_routes',flows:['msg','approval','session']},
+  {from:'fastapi',to:'auth_routes',flows:['auth']},
+  {from:'fastapi',to:'agent_routes',flows:['msg','auth']},
+  {from:'auth_routes',to:'hf_oauth',flows:['auth']},
+  {from:'agent_routes',to:'session_manager',flows:['msg','approval','session']},
+  {from:'session_manager',to:'event_broadcaster',flows:['msg','session']},
+  {from:'session_manager',to:'queues',flows:['msg','approval','session']},
+  {from:'event_broadcaster',to:'sse_transport',flows:['msg','approval'],ret:true},
+  {from:'queues',to:'submission_loop',flows:['msg','approval','session']},
+  {from:'submission_loop',to:'handlers',flows:['msg','approval','context']},
+  {from:'handlers',to:'session_obj',flows:['approval','context']},
+  {from:'handlers',to:'context_mgr',flows:['msg','context']},
+  {from:'session_obj',to:'context_mgr',flows:['context']},
+  {from:'context_mgr',to:'doom_loop',flows:['context']},
+  {from:'handlers',to:'litellm',flows:['msg']},
+  {from:'handlers',to:'tool_router',flows:['approval','compute','research']},
+  {from:'tool_router',to:'sandbox_tools',flows:['compute']},
+  {from:'tool_router',to:'jobs_tool',flows:['compute','approval']},
+  {from:'tool_router',to:'research_tool',flows:['research']},
+  {from:'tool_router',to:'hf_discovery',flows:['research']},
+  {from:'tool_router',to:'plan_recipe',flows:[]},
+  {from:'tool_router',to:'repo_tools',flows:[]},
+  {from:'sandbox_tools',to:'modal_compute',flows:['compute']},
+  {from:'jobs_tool',to:'modal_compute',flows:['compute']},
+  {from:'research_tool',to:'litellm',flows:['research']},
+  {from:'hf_discovery',to:'hf_api',flows:['research']},
+  {from:'repo_tools',to:'hf_api',flows:[]},
+  {from:'repo_tools',to:'github_api',flows:[]},
+  {from:'plan_recipe',to:'hf_api',flows:[]},
+  {from:'tool_router',to:'mcp_servers',flows:[]},
+  {from:'litellm',to:'anthropic',flows:['msg','research']},
+  {from:'litellm',to:'hf_router_p',flows:['msg']},
+  {from:'litellm',to:'copilot',flows:['msg']}
+];
+
+const FLOWS=[
+  {id:'msg',label:'User Message Flow',color:'#58a6ff',
+   desc:'Complete path from user typing a message to seeing the AI response streamed in real time.',
+   nodes:['browser','chat_ui','use_agent_chat','sse_transport','zustand','local_storage','fastapi','agent_routes','session_manager','event_broadcaster','queues','submission_loop','handlers','context_mgr','litellm','anthropic','hf_router_p','copilot'],
+   steps:[
+     {node:'chat_ui',text:'User types message in ChatInput and hits send',ref:'frontend/src/components/Chat/ChatInput.tsx'},
+     {node:'use_agent_chat',text:'useAgentChat.sendMessage() triggered, prepares payload and persists to localStorage',ref:'frontend/src/hooks/useAgentChat.ts'},
+     {node:'sse_transport',text:'SSEChatTransport sends POST /api/chat/{sessionId} with {text: "..."}',ref:'frontend/src/lib/sse-chat-transport.ts'},
+     {node:'agent_routes',text:'chat_sse() subscribes to SSE before submitting to prevent missed events',ref:'backend/routes/agent.py:293'},
+     {node:'session_manager',text:'SessionManager puts USER_INPUT operation into submission_queue',ref:'backend/session_manager.py'},
+     {node:'queues',text:'Async submission_queue bridges API layer and agent loop',ref:'backend/session_manager.py'},
+     {node:'submission_loop',text:'submission_loop picks up submission, dispatches to process_submission()',ref:'agent/core/agent_loop.py:1332'},
+     {node:'handlers',text:'Handlers.run_agent() enters the agentic while-loop (up to max_iterations)',ref:'agent/core/agent_loop.py:543'},
+     {node:'context_mgr',text:'Context prepared: system prompt + history. Token budget checked, compact if needed.',ref:'agent/context_manager/manager.py'},
+     {node:'litellm',text:'litellm.acompletion() called with streaming, 600s timeout, auto tool_choice',ref:'agent/core/agent_loop.py:334'},
+     {node:'anthropic',text:'Request routed to provider: Anthropic, HF Router, or Copilot based on model_name',ref:'agent/core/agent_loop.py:53'},
+     {node:'event_broadcaster',text:'Response chunks streamed as assistant_chunk SSE events via EventBroadcaster',ref:'agent/core/agent_loop.py:391'},
+     {node:'chat_ui',text:'React renders streamed tokens in real-time in MessageList',ref:'frontend/src/components/Chat/MessageList.tsx'}
+   ]},
+  {id:'approval',label:'Tool Approval Flow',color:'#ffc83d',
+   desc:'How safety-critical tool calls (jobs, sandbox) are approved by the user before execution.',
+   nodes:['browser','chat_ui','code_panel','use_agent_chat','sse_transport','zustand','agent_routes','session_manager','queues','submission_loop','handlers','session_obj','tool_router','jobs_tool','event_broadcaster'],
+   steps:[
+     {node:'handlers',text:'LLM returns tool_calls in response (e.g., hf_jobs with a training script)',ref:'agent/core/agent_loop.py:669'},
+     {node:'handlers',text:'_needs_approval() checks: yolo_mode? sandbox_create? hf_jobs with recipe? CPU vs GPU?',ref:'agent/core/agent_loop.py:122'},
+     {node:'event_broadcaster',text:'approval_required event emitted with tool details and script content',ref:'agent/core/agent_loop.py:917'},
+     {node:'chat_ui',text:'ToolCallGroup renders approve/reject buttons for each pending tool',ref:'frontend/src/components/Chat/ToolCallGroup.tsx'},
+     {node:'code_panel',text:'User can review and edit the script in the CodePanel before approving',ref:'frontend/src/components/CodePanel/CodePanel.tsx'},
+     {node:'sse_transport',text:'User clicks Approve → POST /api/approve with approvals[] (including edited_script)',ref:'frontend/src/lib/sse-chat-transport.ts'},
+     {node:'session_manager',text:'SessionManager puts EXEC_APPROVAL operation into submission_queue',ref:'backend/session_manager.py'},
+     {node:'handlers',text:'exec_approval() separates approved vs rejected, executes approved in parallel via asyncio.gather',ref:'agent/core/agent_loop.py:992'},
+     {node:'tool_router',text:'ToolRouter dispatches each approved tool call to its handler',ref:'agent/core/tools.py:262'},
+     {node:'handlers',text:'Tool results added to context, then run_agent("") continues the agent loop',ref:'agent/core/agent_loop.py:1232'}
+   ]},
+  {id:'session',label:'Session Lifecycle',color:'#f778ba',
+   desc:'Creating, managing, switching, and deleting agent sessions.',
+   nodes:['browser','session_sidebar','welcome_screen','zustand','sse_transport','agent_routes','session_manager','event_broadcaster','queues','submission_loop'],
+   steps:[
+     {node:'welcome_screen',text:'User sees WelcomeScreen on first visit (no active session)',ref:'frontend/src/components/WelcomeScreen/WelcomeScreen.tsx'},
+     {node:'session_sidebar',text:'User clicks "New Session" in SessionSidebar',ref:'frontend/src/components/SessionSidebar/SessionSidebar.tsx'},
+     {node:'agent_routes',text:'POST /api/session → create_session() extracts HF token from cookie/header/env',ref:'backend/routes/agent.py:198'},
+     {node:'session_manager',text:'SessionManager initializes: queues, Session object, ToolRouter (built-in + MCP tools)',ref:'backend/session_manager.py'},
+     {node:'submission_loop',text:'submission_loop() task started as asyncio background task, enters while-loop',ref:'agent/core/agent_loop.py:1284'},
+     {node:'event_broadcaster',text:'EventBroadcaster begins fanning events to SSE subscribers',ref:'backend/session_manager.py'},
+     {node:'submission_loop',text:'"ready" event emitted with tool count; frontend subscribes via useAgentChat',ref:'agent/core/agent_loop.py:1322'},
+     {node:'zustand',text:'sessionStore adds new session, sets it as active; UI updates reactively',ref:'frontend/src/store/sessionStore.ts'}
+   ]},
+  {id:'auth',label:'Authentication',color:'#ff7b72',
+   desc:'OAuth 2.0 flow with HuggingFace as identity provider.',
+   nodes:['browser','fastapi','auth_routes','hf_oauth'],
+   steps:[
+     {node:'fastapi',text:'User visits app; /auth/status checked to determine if OAuth is enabled',ref:'backend/routes/auth.py'},
+     {node:'auth_routes',text:'If OAuth enabled, browser redirected to /auth/login which builds HF authorization URL',ref:'backend/routes/auth.py'},
+     {node:'hf_oauth',text:'HF OAuth Provider displays consent screen (scopes: openid, profile, repos, jobs)',ref:'backend/routes/auth.py'},
+     {node:'auth_routes',text:'/auth/callback receives authorization code, exchanges for access token',ref:'backend/routes/auth.py'},
+     {node:'browser',text:'HttpOnly cookie set with hf_access_token; user redirected to app',ref:'backend/routes/auth.py'},
+     {node:'fastapi',text:'get_current_user dependency validates cookie on every subsequent API call',ref:'backend/dependencies.py'}
+   ]},
+  {id:'compute',label:'Compute Execution',color:'#56d4dd',
+   desc:'How code runs on Modal (sandboxes for interactive execution, functions for batch GPU jobs).',
+   nodes:['handlers','tool_router','sandbox_tools','jobs_tool','modal_compute'],
+   steps:[
+     {node:'handlers',text:'Agent decides to execute code: calls sandbox_create or hf_jobs tool',ref:'agent/core/agent_loop.py:543'},
+     {node:'tool_router',text:'ToolRouter dispatches to compute_backend registry (Modal or HF implementation)',ref:'agent/tools/compute_backend.py'},
+     {node:'sandbox_tools',text:'For interactive: modal.Sandbox.create() with GPU/CPU config, mounted volumes',ref:'agent/tools/modal_sandbox_tool.py'},
+     {node:'jobs_tool',text:'For batch: modal.Function with hardware spec (A10G, A100-80GB, etc.), Python/Docker',ref:'agent/tools/modal_jobs_tool.py'},
+     {node:'modal_compute',text:'Code executes in isolated Debian container with git, uv, huggingface_hub installed',ref:'agent/tools/modal_sandbox_tool.py'},
+     {node:'handlers',text:'Output streamed back via tool_output events; job logs available via real-time Queue',ref:'agent/core/agent_loop.py:878'}
+   ]},
+  {id:'research',label:'Research Sub-Agent',color:'#7ee787',
+   desc:'Independent research delegation with separate LLM context and read-only tools.',
+   nodes:['handlers','tool_router','research_tool','hf_discovery','litellm','hf_api','anthropic'],
+   steps:[
+     {node:'handlers',text:'Main agent invokes "research" tool with a focused query',ref:'agent/core/agent_loop.py'},
+     {node:'tool_router',text:'ToolRouter dispatches to research_handler',ref:'agent/core/tools.py:262'},
+     {node:'research_tool',text:'Independent LLM context created (separate from main conversation to prevent pollution)',ref:'agent/tools/research_tool.py'},
+     {node:'research_tool',text:'Sub-agent gets read-only tools: docs, papers, datasets, GitHub search',ref:'agent/tools/research_tool.py'},
+     {node:'litellm',text:'Sub-agent makes its own LLM calls with token budget tracking (WARN at threshold, STOP at max)',ref:'agent/tools/research_tool.py'},
+     {node:'hf_discovery',text:'Research agent uses HF Discovery tools to find docs, papers, and dataset info',ref:'agent/tools/docs_tools.py'},
+     {node:'research_tool',text:'Results aggregated and returned to main agent context as a single tool output',ref:'agent/tools/research_tool.py'}
+   ]},
+  {id:'context',label:'Context Management',color:'#79c0ff',
+   desc:'Token budget tracking, automatic compaction, and doom loop detection.',
+   nodes:['submission_loop','handlers','session_obj','context_mgr','doom_loop'],
+   steps:[
+     {node:'context_mgr',text:'Every message tracked with token count; total context_length maintained',ref:'agent/context_manager/manager.py'},
+     {node:'handlers',text:'Before each LLM call, _compact_and_notify() checks if context exceeds max budget',ref:'agent/core/agent_loop.py:258'},
+     {node:'context_mgr',text:'If over budget, compact() removes oldest messages while preserving system prompt',ref:'agent/context_manager/manager.py'},
+     {node:'doom_loop',text:'check_for_doom_loop() analyzes recent messages for repeated tool call patterns',ref:'agent/core/doom_loop.py'},
+     {node:'context_mgr',text:'If doom loop detected, corrective prompt injected as user message into context',ref:'agent/core/agent_loop.py:588'},
+     {node:'handlers',text:'ContextWindowExceededError caught: force compaction and retry the iteration',ref:'agent/core/agent_loop.py:934'}
+   ]}
+];
+
+// =============================== MAPS ===============================
+const NM={};NODES.forEach(n=>NM[n.id]=n);
+const FM={};FLOWS.forEach(f=>FM[f.id]=f);
+const SVG_NS='http://www.w3.org/2000/svg';
+
+function S(tag,attrs){
+  const el=document.createElementNS(SVG_NS,tag);
+  if(attrs)for(const[k,v]of Object.entries(attrs))el.setAttribute(k,v);
+  return el;
+}
+
+// =============================== PATH ===============================
+function edgePath(e){
+  const f=NM[e.from],t=NM[e.to];
+  const fcx=f.x+f.w/2,tcx=t.x+t.w/2;
+  if(e.ret){
+    const sy=f.y,ty=t.y+t.h;
+    const rx=Math.max(fcx,tcx)+290;
+    return `M${fcx},${sy} C${rx},${sy} ${rx},${ty} ${tcx},${ty}`;
+  }
+  if(f.y+f.h<=t.y){
+    const sy=f.y+f.h,ty=t.y,my=(sy+ty)/2;
+    return `M${fcx},${sy} C${fcx},${my} ${tcx},${my} ${tcx},${ty}`;
+  }
+  if(f.y>=t.y+t.h){
+    const sy=f.y,ty=t.y+t.h,rx=Math.max(fcx,tcx)+250;
+    return `M${fcx},${sy} C${rx},${sy} ${rx},${ty} ${tcx},${ty}`;
+  }
+  // same layer
+  const ltr=f.x<t.x;
+  const sx=ltr?f.x+f.w:f.x, tx=ltr?t.x:t.x+t.w;
+  const sy=f.y+f.h/2,ty=t.y+t.h/2,mx=(sx+tx)/2;
+  return `M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}`;
+}
+
+// =============================== RENDER ===============================
+let selectedFlow=null,selectedNode=null;
+
+function init(){
+  const svg=document.getElementById('diagram');
+  svg.innerHTML='';
+
+  // Defs
+  const defs=S('defs');
+  const mk=(id,fill)=>{
+    const m=S('marker',{id,viewBox:'0 0 10 6',refX:'9',refY:'3',markerWidth:'7',markerHeight:'5',orient:'auto-start-reverse'});
+    m.appendChild(S('path',{d:'M0,0 L10,3 L0,6Z',fill}));
+    return m;
+  };
+  defs.appendChild(mk('arrow','rgba(139,148,158,0.4)'));
+  defs.appendChild(mk('arrow-hl','#ffd700'));
+  defs.appendChild(mk('arrow-ret','rgba(139,148,158,0.3)'));
+  defs.appendChild(mk('arrow-ret-hl','#ffd700'));
+  // glow filter
+  const filt=S('filter',{id:'glow',x:'-30%',y:'-30%',width:'160%',height:'160%'});
+  const blur=S('feGaussianBlur',{stdDeviation:'4',result:'b'});
+  const merge=S('feMerge');merge.appendChild(S('feMergeNode',{in:'b'}));merge.appendChild(S('feMergeNode',{in:'SourceGraphic'}));
+  filt.appendChild(blur);filt.appendChild(merge);defs.appendChild(filt);
+  svg.appendChild(defs);
+
+  // Layer bands
+  const lg=S('g',{id:'layers-g'});
+  LAYERS.forEach((l,i)=>{
+    const r=S('rect',{x:0,y:l.y,width:1320,height:l.h,fill:i%2===0?'rgba(255,255,255,0.012)':'rgba(255,255,255,0.004)',class:'layer-bg'});
+    lg.appendChild(r);
+    const txt=S('text',{x:10,y:l.y+15,class:'layer-label',fill:l.c});
+    txt.textContent=l.label;lg.appendChild(txt);
+  });
+  svg.appendChild(lg);
+
+  // Edges
+  const eg=S('g',{id:'edges-g'});
+  EDGES.forEach((e,i)=>{
+    const d=edgePath(e);
+    const cls='edge'+(e.ret?' return-path':'');
+    const marker=e.ret?'url(#arrow-ret)':'url(#arrow)';
+    const p=S('path',{d,class:cls,'marker-end':marker,'data-idx':i});
+    eg.appendChild(p);
+  });
+  svg.appendChild(eg);
+
+  // Nodes
+  const ng=S('g',{id:'nodes-g'});
+  NODES.forEach((n,i)=>{
+    const g=S('g',{class:'node-group','data-id':n.id});
+    const c=COLORS[n.type];
+    const rect=S('rect',{x:n.x,y:n.y,width:n.w,height:n.h,fill:c.f,stroke:c.s,class:'node-bg'});
+    g.appendChild(rect);
+    if(n.sub){
+      const lbl=S('text',{x:n.x+n.w/2,y:n.y+20,class:'node-label'});lbl.textContent=n.label;g.appendChild(lbl);
+      const sub=S('text',{x:n.x+n.w/2,y:n.y+36,class:'node-sublabel'});sub.textContent=n.sub;g.appendChild(sub);
+    }else{
+      const lbl=S('text',{x:n.x+n.w/2,y:n.y+30,class:'node-label'});lbl.textContent=n.label;g.appendChild(lbl);
+    }
+    g.style.animation=`fadeUp 0.4s ${i*0.02}s ease both`;
+    g.addEventListener('click',ev=>{ev.stopPropagation();selectNode(n.id);});
+    g.addEventListener('mouseenter',ev=>showTip(n,ev));
+    g.addEventListener('mouseleave',hideTip);
+    ng.appendChild(g);
+  });
+  svg.appendChild(ng);
+
+  // Badges group (for step numbers)
+  svg.appendChild(S('g',{id:'badges-g'}));
+
+  // Click empty space to clear
+  svg.addEventListener('click',()=>clearSel());
+
+  // Legend
+  const legend=document.getElementById('legend');
+  legend.innerHTML='';
+  for(const[t,c]of Object.entries(COLORS)){
+    const span=document.createElement('span');span.className='legend-item';
+    span.innerHTML=`<span class="legend-dot" style="background:${c.s}"></span>${LEGEND_LABELS[t]||t}`;
+    legend.appendChild(span);
+  }
+
+  // Sidebar flows
+  renderFlows();
+
+  // Keyboard
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')clearSel();});
+}
+
+function renderFlows(){
+  const list=document.getElementById('flows-list');
+  list.innerHTML='';
+  FLOWS.forEach(f=>{
+    const div=document.createElement('div');div.className='flow-item';div.dataset.id=f.id;
+    div.innerHTML=`<span class="flow-dot" style="background:${f.color}"></span><div><div class="flow-label">${f.label}</div><div class="flow-desc">${f.desc.slice(0,65)}${f.desc.length>65?'...':''}</div></div>`;
+    div.addEventListener('click',()=>selectFlow(f.id));
+    div.addEventListener('mouseenter',()=>previewFlow(f.id));
+    div.addEventListener('mouseleave',()=>{if(selectedFlow!==f.id)clearHighlights();if(selectedFlow)applyFlowHighlight(selectedFlow);if(selectedNode)applyNodeHighlight(selectedNode);});
+    list.appendChild(div);
+  });
+}
+
+// =============================== TOOLTIP ===============================
+const tip=document.getElementById('tooltip');
+function showTip(n,ev){
+  tip.querySelector('.tooltip-title').textContent=n.label+(n.sub?' — '+n.sub:'');
+  tip.querySelector('.tooltip-body').textContent=n.desc;
+  tip.classList.add('visible');
+  moveTip(ev);
+}
+function hideTip(){tip.classList.remove('visible');}
+document.addEventListener('mousemove',e=>{if(tip.classList.contains('visible'))moveTip(e);});
+function moveTip(e){
+  let x=e.clientX+14,y=e.clientY+14;
+  if(x+350>window.innerWidth)x=e.clientX-360;
+  if(y+120>window.innerHeight)y=e.clientY-130;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+
+// =============================== SELECTION ===============================
+function clearHighlights(){
+  document.querySelectorAll('.node-group').forEach(g=>{g.classList.remove('highlighted','dimmed');});
+  document.querySelectorAll('.edge').forEach(p=>{
+    p.classList.remove('highlighted','dimmed');
+    const i=+p.dataset.idx;const e=EDGES[i];
+    p.setAttribute('marker-end',e.ret?'url(#arrow-ret)':'url(#arrow)');
+  });
+  document.getElementById('badges-g').innerHTML='';
+}
+
+function clearSel(){
+  selectedFlow=null;selectedNode=null;
+  clearHighlights();
+  document.querySelectorAll('.flow-item').forEach(d=>d.classList.remove('active'));
+  document.getElementById('steps-title').textContent='Details';
+  document.getElementById('steps-content').innerHTML='<p class="placeholder">Click a flow or node to explore the architecture.</p>';
+}
+
+function dimAll(){
+  document.querySelectorAll('.node-group').forEach(g=>g.classList.add('dimmed'));
+  document.querySelectorAll('.edge').forEach(p=>p.classList.add('dimmed'));
+}
+
+function applyFlowHighlight(fid){
+  const f=FM[fid];
+  const nodeSet=new Set(f.nodes);
+  document.querySelectorAll('.node-group').forEach(g=>{
+    if(nodeSet.has(g.dataset.id)){g.classList.remove('dimmed');g.classList.add('highlighted');}
+  });
+  EDGES.forEach((e,i)=>{
+    if(e.flows.includes(fid)){
+      const p=document.querySelectorAll('.edge')[i];
+      p.classList.remove('dimmed');p.classList.add('highlighted');
+      p.setAttribute('marker-end',e.ret?'url(#arrow-ret-hl)':'url(#arrow-hl)');
+    }
+  });
+  // Step badges
+  const bg=document.getElementById('badges-g');bg.innerHTML='';
+  const seen=new Set();
+  f.steps.forEach((s,idx)=>{
+    if(seen.has(s.node))return;seen.add(s.node);
+    const n=NM[s.node];if(!n)return;
+    const cx=n.x+n.w-2,cy=n.y+2;
+    bg.appendChild(S('circle',{cx,cy,r:'10',fill:'#ffd700',stroke:'#0a0e17','stroke-width':'2',class:'badge-circle'}));
+    const t=S('text',{x:cx,y:cy+4,class:'badge-text'});t.textContent=idx+1;bg.appendChild(t);
+  });
+}
+
+function applyNodeHighlight(nid){
+  const g=document.querySelector(`.node-group[data-id="${nid}"]`);
+  if(g){g.classList.remove('dimmed');g.classList.add('highlighted');}
+  EDGES.forEach((e,i)=>{
+    if(e.from===nid||e.to===nid){
+      const p=document.querySelectorAll('.edge')[i];
+      p.classList.remove('dimmed');p.classList.add('highlighted');
+      p.setAttribute('marker-end',e.ret?'url(#arrow-ret-hl)':'url(#arrow-hl)');
+      const otherId=e.from===nid?e.to:e.from;
+      const og=document.querySelector(`.node-group[data-id="${otherId}"]`);
+      if(og){og.classList.remove('dimmed');og.classList.add('highlighted');}
+    }
+  });
+}
+
+function previewFlow(fid){
+  if(selectedFlow||selectedNode)return;
+  clearHighlights();dimAll();applyFlowHighlight(fid);
+}
+
+function selectFlow(fid){
+  selectedNode=null;selectedFlow=fid;
+  clearHighlights();dimAll();applyFlowHighlight(fid);
+  document.querySelectorAll('.flow-item').forEach(d=>{d.classList.toggle('active',d.dataset.id===fid);});
+  const f=FM[fid];
+  document.getElementById('steps-title').textContent=f.label;
+  let html='<p style="color:var(--text-dim);font-size:12px;margin-bottom:14px;line-height:1.5">'+f.desc+'</p>';
+  f.steps.forEach((s,i)=>{
+    html+=`<div class="step"><span class="step-num">${i+1}</span><div class="step-body"><div class="step-text">${s.text}</div>${s.ref?`<code class="step-ref">${s.ref}</code>`:''}</div></div>`;
+  });
+  document.getElementById('steps-content').innerHTML=html;
+}
+
+function selectNode(nid){
+  if(selectedNode===nid){clearSel();return;}
+  selectedFlow=null;selectedNode=nid;
+  clearHighlights();dimAll();applyNodeHighlight(nid);
+  document.querySelectorAll('.flow-item').forEach(d=>d.classList.remove('active'));
+  const n=NM[nid];const c=COLORS[n.type];
+  // Find connected
+  const inputs=EDGES.filter(e=>e.to===nid).map(e=>NM[e.from]).filter(Boolean);
+  const outputs=EDGES.filter(e=>e.from===nid).map(e=>NM[e.to]).filter(Boolean);
+  const memberFlows=FLOWS.filter(f=>f.nodes.includes(nid));
+  // Highlight member flows in sidebar
+  document.querySelectorAll('.flow-item').forEach(d=>{
+    if(memberFlows.some(f=>f.id===d.dataset.id))d.classList.add('active');
+  });
+
+  document.getElementById('steps-title').textContent=n.label;
+  let html=`<div class="node-detail"><span class="detail-type" style="background:${c.f};color:${c.s};border:1px solid ${c.s}">${n.type}</span><h4>${n.label}</h4>`;
+  if(n.sub)html+=`<div class="detail-sub">${n.sub}</div>`;
+  html+=`<div class="detail-desc">${n.desc}</div>`;
+  if(n.file)html+=`<code class="detail-file">${n.file}</code>`;
+  html+='</div>';
+  if(inputs.length){
+    html+='<div class="detail-section"><h5>Receives from</h5>';
+    inputs.forEach(nd=>{html+=`<div class="detail-link" data-id="${nd.id}">← ${nd.label}</div>`;});
+    html+='</div>';
+  }
+  if(outputs.length){
+    html+='<div class="detail-section"><h5>Sends to</h5>';
+    outputs.forEach(nd=>{html+=`<div class="detail-link" data-id="${nd.id}">→ ${nd.label}</div>`;});
+    html+='</div>';
+  }
+  if(memberFlows.length){
+    html+='<div class="detail-section"><h5>Part of flows</h5>';
+    memberFlows.forEach(f=>{html+=`<div class="detail-link" data-flow="${f.id}" style="color:${f.color}">● ${f.label}</div>`;});
+    html+='</div>';
+  }
+  document.getElementById('steps-content').innerHTML=html;
+  // Wire up links
+  document.querySelectorAll('.detail-link[data-id]').forEach(el=>el.addEventListener('click',()=>selectNode(el.dataset.id)));
+  document.querySelectorAll('.detail-link[data-flow]').forEach(el=>el.addEventListener('click',()=>selectFlow(el.dataset.flow)));
+}
+
+// =============================== INIT ===============================
+init();
+</script>
+</body>
+</html>
