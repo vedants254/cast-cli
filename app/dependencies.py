@@ -128,9 +128,9 @@ async def get_current_user(request: Request) -> dict[str, Any]:
             return user
 
     # Try cookie
-    token = request.cookies.get("hf_access_token")
-    if token:
-        user = await _extract_user_from_token(token)
+    cookie_token = request.cookies.get("hf_access_token")
+    if cookie_token:
+        user = await _extract_user_from_token(cookie_token)
         if user:
             return user
 

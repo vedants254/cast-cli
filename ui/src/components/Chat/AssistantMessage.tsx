@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
 import MarkdownContent from './MarkdownContent';
 import ToolCallGroup from './ToolCallGroup';
 import type { UIMessage } from 'ai';
@@ -21,7 +20,6 @@ function groupParts(parts: UIMessage['parts']) {
 
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
-
     if (part.type === 'text') {
       groups.push({ kind: 'text', text: part.text, idx: i });
     } else if (part.type === 'dynamic-tool') {
@@ -34,7 +32,6 @@ function groupParts(parts: UIMessage['parts']) {
       }
     }
   }
-
   return groups;
 }
 
@@ -54,48 +51,28 @@ export default function AssistantMessage({ message, isStreaming = false, approve
   if (groups.length === 0) return null;
 
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mb: 0.5 }}>
-        <Box
-          sx={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            bgcolor: 'var(--accent)',
-            flexShrink: 0,
-            mt: '3px',
-          }}
-        />
-        <Typography
-          variant="caption"
-          sx={{
-            fontWeight: 600,
-            fontSize: '0.72rem',
-            color: 'var(--muted-text)',
-            letterSpacing: '0.02em',
-          }}
-        >
+    <div style={{ minWidth: 0 }}>
+      {/* Header row */}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+        <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--accent)', flexShrink: 0, marginTop: 3, display: 'inline-block' }} />
+        <span style={{ fontWeight: 600, fontSize: '0.72rem', color: 'var(--muted-text)', letterSpacing: '0.02em' }}>
           Assistant
-        </Typography>
+        </span>
         {timeStr && (
-          <Typography variant="caption" sx={{ color: 'var(--muted-text)', fontSize: '0.68rem', opacity: 0.7 }}>
-            {timeStr}
-          </Typography>
+          <span style={{ color: 'var(--muted-text)', fontSize: '0.68rem', opacity: 0.7 }}>{timeStr}</span>
         )}
-      </Stack>
+      </div>
 
-      <Box
-        sx={{
-          maxWidth: { xs: '95%', md: '85%' },
-          bgcolor: 'var(--surface)',
-          borderRadius: '10px',
-          borderTopLeftRadius: '3px',
-          px: { xs: 1.5, md: 2.5 },
-          py: 1.5,
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-1)',
-        }}
-      >
+      {/* Bubble */}
+      <div style={{
+        maxWidth: '85%',
+        backgroundColor: 'var(--surface)',
+        borderRadius: '10px',
+        borderTopLeftRadius: '3px',
+        padding: '12px 20px',
+        border: '1px solid var(--border)',
+        boxShadow: 'var(--shadow-1)',
+      }}>
         {groups.map((group, i) => {
           if (group.kind === 'text' && group.text) {
             return (
@@ -117,7 +94,7 @@ export default function AssistantMessage({ message, isStreaming = false, approve
           }
           return null;
         })}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }

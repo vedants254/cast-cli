@@ -157,8 +157,8 @@ async def oauth_callback(
     # Set access token as HttpOnly cookie (not in URL — avoids leaks via
     # Referrer headers, browser history, and server logs)
     is_production = bool(_public_host())
-    response = RedirectResponse(url="/", status_code=302)
-    response.set_cookie(
+    redirect_response = RedirectResponse(url="/", status_code=302)
+    redirect_response.set_cookie(
         key="hf_access_token",
         value=access_token,
         httponly=True,
@@ -167,7 +167,7 @@ async def oauth_callback(
         max_age=3600 * 24 * 7,  # 7 days
         path="/",
     )
-    return response
+    return redirect_response
 
 
 @router.get("/logout")

@@ -130,7 +130,7 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
             letterSpacing: '-0.01em',
           }}
         >
-          ML Intern
+          cast
         </Typography>
       </Box>
 

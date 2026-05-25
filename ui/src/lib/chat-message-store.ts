@@ -2,13 +2,12 @@
  * Lightweight localStorage persistence for UIMessage arrays,
  * keyed by session ID.
  *
- * Uses the same storage namespace (`hf-agent-messages`) that the
- * old Zustand-based store used, so existing data is compatible.
+ * Keyed by session ID, persisted to localStorage under `cast-messages`.
  */
 import type { UIMessage } from 'ai';
 import { logger } from '@/utils/logger';
 
-const STORAGE_KEY = 'hf-agent-messages';
+const STORAGE_KEY = 'cast-messages';
 const MAX_SESSIONS = 50;
 
 type MessagesMap = Record<string, UIMessage[]>;

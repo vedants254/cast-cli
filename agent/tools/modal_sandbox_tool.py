@@ -254,7 +254,7 @@ class ModalSandbox:
             # Modal expects a list of modal.Secret. Wrap the supplied dict in
             # a one-shot in-memory secret so values like HF_TOKEN are visible
             # to processes inside the sandbox without being persisted.
-            sb_kwargs["secrets"] = [modal.Secret.from_dict(secrets)]
+            sb_kwargs["secrets"] = [modal.Secret.from_dict(dict(secrets))]  # type: ignore[arg-type]
 
         _log(f"Creating Modal sandbox (hardware={hardware}, gpu={gpu or 'none'})...")
         modal_sb = modal.Sandbox.create(**sb_kwargs)
@@ -768,6 +768,7 @@ async def sandbox_create_handler(
     sb, err = await _ensure_modal_sandbox(session, hardware=hardware)
     if err:
         return err, False
+    assert sb is not None
     return (
         f"Modal sandbox created: {sb.sandbox_id}\n"
         f"Hardware: {hardware}\n"

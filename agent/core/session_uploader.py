@@ -142,6 +142,8 @@ def upload_session_as_file(
             except Exception:
                 pass
 
+        return False  # max_retries=0 or loop exhausted without returning
+
     except Exception as e:
         print(f"Error uploading session: {e}", file=sys.stderr)
         return False

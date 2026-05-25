@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 from jinja2 import Template
 from litellm import Message, acompletion
 
@@ -147,7 +147,7 @@ class ContextManager:
             f"Tools={len(tool_specs)}]"
         )
 
-    def add_message(self, message: Message, token_count: int = None) -> None:
+    def add_message(self, message: Message, token_count: int | None = None) -> None:
         """Add a message to the history"""
         if token_count:
             self.context_length = token_count
@@ -210,6 +210,8 @@ class ContextManager:
             return
 
         self._normalize_tool_calls(assistant_msg)
+        if assistant_msg.tool_calls is None:
+            return
         answered_ids = {
             getattr(m, "tool_call_id", None)
             for m in self.items

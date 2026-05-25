@@ -33,7 +33,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
-import requests
+import requests  # type: ignore[import-untyped]
 
 logger = logging.getLogger(__name__)
 

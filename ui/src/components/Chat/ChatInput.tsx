@@ -56,7 +56,7 @@ export default function ChatInput({ onSend, onStop, isProcessing = false, disabl
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [selectedModelId, setSelectedModelId] = useState<string>(() => {
     try {
-      const stored = localStorage.getItem('hf-agent-model');
+      const stored = localStorage.getItem('cast-model');
       if (stored && MODEL_OPTIONS.some(m => m.id === stored)) return stored;
     } catch { /* localStorage unavailable */ }
     return MODEL_OPTIONS[0].id;
@@ -71,7 +71,7 @@ export default function ChatInput({ onSend, onStop, isProcessing = false, disabl
           const model = findModelByPath(data.current);
           if (model) {
             setSelectedModelId(model.id);
-            try { localStorage.setItem('hf-agent-model', model.id); } catch { /* ignore */ }
+            try { localStorage.setItem('cast-model', model.id); } catch { /* ignore */ }
           }
         }
       })
@@ -120,7 +120,7 @@ export default function ChatInput({ onSend, onStop, isProcessing = false, disabl
       });
       if (res.ok) {
         setSelectedModelId(model.id);
-        try { localStorage.setItem('hf-agent-model', model.id); } catch { /* ignore */ }
+        try { localStorage.setItem('cast-model', model.id); } catch { /* ignore */ }
       }
     } catch { /* ignore */ }
   };

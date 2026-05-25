@@ -529,7 +529,7 @@ class HfRepoGitTool:
 
 
 # Tool specification
-HF_REPO_GIT_TOOL_SPEC = {
+HF_REPO_GIT_TOOL_SPEC: dict[str, Any] = {
     "name": "hf_repo_git",
     "description": (
         "Git-like operations on HF repos: branches, tags, PRs, and repo management.\n\n"

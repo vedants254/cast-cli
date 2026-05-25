@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Box, Stack, Typography, IconButton, Tooltip, TextField } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import EditIcon from '@mui/icons-material/Edit';
-import CheckIcon from '@mui/icons-material/Check';
+import { PencilSimple, X, Check } from 'phosphor-react';
+import { Tooltip } from '@/components/ui/tooltip';
 import type { UIMessage } from 'ai';
 import type { MessageMeta } from '@/types/agent';
 
@@ -47,174 +45,101 @@ export default function UserMessage({
     }
   }, [isEditing]);
 
-  const handleStartEdit = () => {
-    setEditText(text);
-    setIsEditing(true);
-  };
+  const handleStartEdit = () => { setEditText(text); setIsEditing(true); };
 
   const handleConfirmEdit = () => {
     const trimmed = editText.trim();
-    if (!trimmed || trimmed === text) {
-      setIsEditing(false);
-      return;
-    }
+    if (!trimmed || trimmed === text) { setIsEditing(false); return; }
     setIsEditing(false);
     onEditAndRegenerate?.(message.id, trimmed);
   };
 
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setEditText(text);
-  };
+  const handleCancelEdit = () => { setIsEditing(false); setEditText(text); };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleConfirmEdit();
-    } else if (e.key === 'Escape') {
-      handleCancelEdit();
-    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleConfirmEdit(); }
+    else if (e.key === 'Escape') handleCancelEdit();
   };
 
   return (
-    <Stack
-      direction="row"
-      spacing={1.5}
-      justifyContent="flex-end"
-      alignItems="flex-start"
-      sx={{
-        '& .action-btn': {
-          opacity: 0,
-          transition: 'opacity 0.15s ease',
-        },
-        '&:hover .action-btn': {
-          opacity: 1,
-        },
-      }}
-    >
+    <div className="group flex flex-row items-start justify-end gap-3">
+      {/* Action buttons — shown on hover */}
       {!isEditing && (showUndo || showEdit) && (
-        <Stack className="action-btn" direction="row" spacing={0.25} sx={{ mt: 0.75 }}>
+        <div className="flex flex-row gap-0.5 mt-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
           {showEdit && (
-            <Tooltip title="Edit & regenerate" placement="left">
-              <IconButton
+            <Tooltip title="Edit & regenerate" side="left">
+              <button
                 onClick={handleStartEdit}
-                size="small"
-                sx={{
-                  width: 24,
-                  height: 24,
-                  color: 'var(--muted-text)',
-                  '&:hover': {
-                    color: 'var(--accent)',
-                    bgcolor: 'var(--accent-weak)',
-                  },
-                }}
+                className="w-6 h-6 flex items-center justify-center rounded text-[var(--muted-text)] hover:text-[var(--accent)] hover:bg-[var(--accent-weak)] transition-colors"
               >
-                <EditIcon sx={{ fontSize: 14 }} />
-              </IconButton>
+                <PencilSimple size={14} />
+              </button>
             </Tooltip>
           )}
           {showUndo && (
-            <Tooltip title="Remove this turn" placement="left">
-              <IconButton
+            <Tooltip title="Remove this turn" side="left">
+              <button
                 onClick={onUndoTurn}
-                size="small"
-                sx={{
-                  width: 24,
-                  height: 24,
-                  color: 'var(--muted-text)',
-                  '&:hover': {
-                    color: 'var(--accent-red)',
-                    bgcolor: 'rgba(220,38,38,0.06)',
-                  },
-                }}
+                className="w-6 h-6 flex items-center justify-center rounded text-[var(--muted-text)] hover:text-[var(--accent-red)] hover:bg-[rgba(220,38,38,0.06)] transition-colors"
               >
-                <CloseIcon sx={{ fontSize: 14 }} />
-              </IconButton>
+                <X size={14} />
+              </button>
             </Tooltip>
           )}
-        </Stack>
+        </div>
       )}
 
-      <Box
-        sx={{
-          maxWidth: { xs: '88%', md: '72%' },
-          bgcolor: 'var(--accent-weak)',
-          borderRadius: '10px',
-          borderTopRightRadius: '3px',
-          px: { xs: 1.5, md: 2.5 },
-          py: 1.5,
-          border: '1px solid',
-          borderColor: 'rgba(13, 148, 136, 0.12)',
-        }}
-      >
+      {/* Bubble */}
+      <div style={{
+        maxWidth: '72%',
+        backgroundColor: 'var(--accent-weak)',
+        borderRadius: '10px',
+        borderTopRightRadius: '3px',
+        padding: '12px 20px',
+        border: '1px solid rgba(13, 148, 136, 0.12)',
+      }}>
         {isEditing ? (
-          <Stack spacing={1}>
-            <TextField
-              inputRef={inputRef}
-              multiline
-              fullWidth
+          <div className="flex flex-col gap-2">
+            <textarea
+              ref={inputRef}
               value={editText}
               onChange={(e) => setEditText(e.target.value)}
               onKeyDown={handleKeyDown}
-              variant="outlined"
-              size="small"
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  fontFamily: 'inherit',
-                  fontSize: '0.92rem',
-                  lineHeight: 1.65,
-                  color: 'var(--text)',
-                  '& fieldset': { borderColor: 'var(--accent)', borderWidth: 1.5 },
-                  '&:hover fieldset': { borderColor: 'var(--accent)' },
-                  '&.Mui-focused fieldset': { borderColor: 'var(--accent)' },
-                },
-              }}
+              rows={3}
+              className="w-full resize-none bg-transparent border border-[var(--accent)] rounded-md px-3 py-2 text-[0.92rem] leading-[1.65] text-[var(--text)] focus:outline-none focus:shadow-[var(--focus)]"
+              style={{ fontFamily: 'inherit' }}
             />
-            <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+            <div className="flex flex-row gap-1 justify-end">
               <Tooltip title="Cancel (Esc)">
-                <IconButton
+                <button
                   onClick={handleCancelEdit}
-                  size="small"
-                  sx={{ color: 'var(--muted-text)', '&:hover': { color: 'var(--accent-red)' } }}
+                  className="w-6 h-6 flex items-center justify-center rounded text-[var(--muted-text)] hover:text-[var(--accent-red)] transition-colors"
                 >
-                  <CloseIcon sx={{ fontSize: 16 }} />
-                </IconButton>
+                  <X size={16} />
+                </button>
               </Tooltip>
               <Tooltip title="Confirm (Enter)">
-                <IconButton
+                <button
                   onClick={handleConfirmEdit}
-                  size="small"
-                  sx={{ color: 'var(--accent-green)', '&:hover': { bgcolor: 'rgba(5,150,105,0.08)' } }}
+                  className="w-6 h-6 flex items-center justify-center rounded text-[var(--accent-green)] hover:bg-[rgba(5,150,105,0.08)] transition-colors"
                 >
-                  <CheckIcon sx={{ fontSize: 16 }} />
-                </IconButton>
+                  <Check size={16} />
+                </button>
               </Tooltip>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         ) : (
-          <Typography
-            variant="body1"
-            sx={{
-              fontSize: '0.92rem',
-              lineHeight: 1.65,
-              color: 'var(--text)',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-            }}
-          >
+          <p style={{ fontSize: '0.92rem', lineHeight: 1.65, color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
             {text}
-          </Typography>
+          </p>
         )}
 
         {timeStr && !isEditing && (
-          <Typography
-            variant="caption"
-            sx={{ color: 'var(--muted-text)', mt: 0.5, display: 'block', textAlign: 'right', fontSize: '0.68rem', opacity: 0.7 }}
-          >
+          <span style={{ color: 'var(--muted-text)', marginTop: 4, display: 'block', textAlign: 'right', fontSize: '0.68rem', opacity: 0.7 }}>
             {timeStr}
-          </Typography>
+          </span>
         )}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }

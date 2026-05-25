@@ -2,6 +2,8 @@
 Terminal display utilities — rich-powered CLI formatting.
 """
 
+from typing import Literal, cast
+
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -251,7 +253,10 @@ def print_markdown(text: str) -> None:
         highlight=False,
         theme=_THEME,
         force_terminal=True,
-        color_system=_console.color_system or "truecolor",
+        color_system=cast(
+            "Literal['auto', 'standard', '256', 'truecolor', 'windows']",
+            _console.color_system or "truecolor",
+        ),
     )
     buf_console.print(Padding(Markdown(text), (0, 0, 0, 2)))
     rendered = buf.getvalue()

@@ -1,119 +1,13 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
-import { Box } from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { SxProps, Theme } from '@mui/material/styles';
 
 interface MarkdownContentProps {
   content: string;
-  sx?: SxProps<Theme>;
-  /** When true, shows a blinking cursor and throttles renders. */
+  className?: string;
   isStreaming?: boolean;
 }
 
-/** Shared markdown styles — adapts to light/dark via CSS variables. */
-const markdownSx: SxProps<Theme> = {
-  fontSize: '0.925rem',
-  lineHeight: 1.7,
-  color: 'var(--text)',
-  wordBreak: 'break-word',
-
-  '& p': { m: 0, mb: 1.5, '&:last-child': { mb: 0 } },
-
-  '& h1, & h2, & h3, & h4': { mt: 2.5, mb: 1, fontWeight: 600, lineHeight: 1.3 },
-  '& h1': { fontSize: '1.35rem' },
-  '& h2': { fontSize: '1.15rem' },
-  '& h3': { fontSize: '1.05rem' },
-
-  '& pre': {
-    bgcolor: 'var(--code-bg)',
-    p: 2,
-    borderRadius: 2,
-    overflow: 'auto',
-    fontSize: '0.82rem',
-    lineHeight: 1.6,
-    border: '1px solid var(--tool-border)',
-    my: 2,
-  },
-  '& code': {
-    bgcolor: 'var(--hover-bg)',
-    px: 0.75,
-    py: 0.25,
-    borderRadius: 0.5,
-    fontSize: '0.84rem',
-    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-  },
-  '& pre code': { bgcolor: 'transparent', p: 0 },
-
-  '& a': {
-    color: 'var(--accent-yellow)',
-    textDecoration: 'none',
-    fontWeight: 500,
-    '&:hover': { textDecoration: 'underline' },
-  },
-
-  '& ul, & ol': { pl: 3, my: 1 },
-  '& li': { mb: 0.5 },
-  '& li::marker': { color: 'var(--muted-text)' },
-
-  '& blockquote': {
-    borderLeft: '3px solid var(--accent-yellow)',
-    pl: 2,
-    ml: 0,
-    my: 1.5,
-    color: 'var(--muted-text)',
-    fontStyle: 'italic',
-  },
-
-  '& table': {
-    borderCollapse: 'collapse',
-    width: '100%',
-    my: 2,
-    fontSize: '0.85rem',
-    display: 'block',
-    overflowX: 'auto',
-    WebkitOverflowScrolling: 'touch',
-  },
-  '& thead': {
-    position: 'sticky',
-    top: 0,
-  },
-  '& th': {
-    borderBottom: '2px solid var(--border-hover)',
-    bgcolor: 'var(--hover-bg)',
-    textAlign: 'left',
-    px: 1.5,
-    py: 0.75,
-    fontWeight: 600,
-    whiteSpace: 'nowrap',
-  },
-  '& td': {
-    borderBottom: '1px solid var(--tool-border)',
-    px: 1.5,
-    py: 0.75,
-  },
-  '& tr:nth-of-type(even) td': {
-    bgcolor: 'color-mix(in srgb, var(--hover-bg) 50%, transparent)',
-  },
-
-  '& hr': {
-    border: 'none',
-    borderTop: '1px solid var(--border)',
-    my: 2,
-  },
-
-  '& img': {
-    maxWidth: '100%',
-    borderRadius: 2,
-  },
-};
-
-/**
- * Throttled content for streaming: render the full markdown through
- * ReactMarkdown but only re-parse every ~80ms to avoid layout thrashing.
- * This is the Claude approach — always render as markdown, never split
- * into raw text. The parser handles incomplete tables gracefully.
- */
 function useThrottledValue(value: string, isStreaming: boolean, intervalMs = 80): string {
   const [throttled, setThrottled] = useState(value);
   const lastUpdate = useRef(0);
@@ -123,20 +17,15 @@ function useThrottledValue(value: string, isStreaming: boolean, intervalMs = 80)
 
   useEffect(() => {
     if (!isStreaming) {
-      // Not streaming — always use latest value immediately
       setThrottled(value);
       return;
     }
-
     const now = Date.now();
     const elapsed = now - lastUpdate.current;
-
     if (elapsed >= intervalMs) {
-      // Enough time passed — update immediately
       setThrottled(value);
       lastUpdate.current = now;
     } else {
-      // Schedule an update for the remaining time
       if (pending.current) clearTimeout(pending.current);
       pending.current = setTimeout(() => {
         setThrottled(latestValue.current);
@@ -144,31 +33,90 @@ function useThrottledValue(value: string, isStreaming: boolean, intervalMs = 80)
         pending.current = null;
       }, intervalMs - elapsed);
     }
-
-    return () => {
-      if (pending.current) clearTimeout(pending.current);
-    };
+    return () => { if (pending.current) clearTimeout(pending.current); };
   }, [value, isStreaming, intervalMs]);
 
-  // When streaming ends, flush immediately
   useEffect(() => {
-    if (!isStreaming) {
-      setThrottled(latestValue.current);
-    }
+    if (!isStreaming) setThrottled(latestValue.current);
   }, [isStreaming]);
 
   return throttled;
 }
 
-export default function MarkdownContent({ content, sx, isStreaming = false }: MarkdownContentProps) {
-  // Throttle re-parses during streaming to ~12fps (every 80ms)
+export default function MarkdownContent({ content, className, isStreaming = false }: MarkdownContentProps) {
   const displayContent = useThrottledValue(content, isStreaming);
-
   const remarkPlugins = useMemo(() => [remarkGfm], []);
 
   return (
-    <Box sx={[markdownSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+    <div className={`markdown-content ${className ?? ''}`}>
       <ReactMarkdown remarkPlugins={remarkPlugins}>{displayContent}</ReactMarkdown>
-    </Box>
+      <style>{`
+        .markdown-content {
+          font-size: 0.925rem;
+          line-height: 1.7;
+          color: var(--text);
+          word-break: break-word;
+        }
+        .markdown-content p { margin: 0 0 1.5em; }
+        .markdown-content p:last-child { margin-bottom: 0; }
+        .markdown-content h1, .markdown-content h2,
+        .markdown-content h3, .markdown-content h4 { margin: 2em 0 0.75em; font-weight: 600; line-height: 1.3; }
+        .markdown-content h1 { font-size: 1.35rem; }
+        .markdown-content h2 { font-size: 1.15rem; }
+        .markdown-content h3 { font-size: 1.05rem; }
+        .markdown-content pre {
+          background: var(--code-bg);
+          padding: 1rem;
+          border-radius: 8px;
+          overflow: auto;
+          font-size: 0.82rem;
+          line-height: 1.6;
+          border: 1px solid var(--tool-border);
+          margin: 1.5em 0;
+        }
+        .markdown-content code {
+          background: var(--hover-bg);
+          padding: 0.1em 0.4em;
+          border-radius: 4px;
+          font-size: 0.84rem;
+          font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+        }
+        .markdown-content pre code { background: transparent; padding: 0; }
+        .markdown-content a { color: var(--accent-yellow); text-decoration: none; font-weight: 500; }
+        .markdown-content a:hover { text-decoration: underline; }
+        .markdown-content ul, .markdown-content ol { padding-left: 1.5rem; margin: 0.75em 0; }
+        .markdown-content li { margin-bottom: 0.4em; }
+        .markdown-content li::marker { color: var(--muted-text); }
+        .markdown-content blockquote {
+          border-left: 3px solid var(--accent-yellow);
+          padding-left: 1rem;
+          margin: 1em 0;
+          color: var(--muted-text);
+          font-style: italic;
+        }
+        .markdown-content table {
+          border-collapse: collapse;
+          width: 100%;
+          margin: 1.5em 0;
+          font-size: 0.85rem;
+          display: block;
+          overflow-x: auto;
+        }
+        .markdown-content th {
+          border-bottom: 2px solid var(--border-hover);
+          background: var(--hover-bg);
+          text-align: left;
+          padding: 0.5rem 0.75rem;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+        .markdown-content td {
+          border-bottom: 1px solid var(--tool-border);
+          padding: 0.5rem 0.75rem;
+        }
+        .markdown-content hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
+        .markdown-content img { max-width: 100%; border-radius: 8px; }
+      `}</style>
+    </div>
   );
 }

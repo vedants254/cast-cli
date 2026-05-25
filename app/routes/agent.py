@@ -30,18 +30,24 @@ from models import (
 )
 from session_manager import MAX_SESSIONS, SessionCapacityError, session_manager
 
-from agent.core.agent_loop import _resolve_hf_router_params
+from agent.backends.litellm_backend import _resolve_hf_router_params
+from agent.backends.router import sdk_active
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["agent"])
 
-AVAILABLE_MODELS = [
+AVAILABLE_MODELS: list[dict[str, Any]] = [
     {
         "id": "anthropic/claude-opus-4-6",
         "label": "Claude Opus 4.6",
         "provider": "anthropic",
         "recommended": True,
+    },
+    {
+        "id": "anthropic/claude-sonnet-4-6",
+        "label": "Claude Sonnet 4.6",
+        "provider": "anthropic",
     },
     {
         "id": "huggingface/fireworks-ai/MiniMaxAI/MiniMax-M2.5",
@@ -58,6 +64,26 @@ AVAILABLE_MODELS = [
         "id": "huggingface/novita/zai-org/glm-5",
         "label": "GLM 5",
         "provider": "huggingface",
+    },
+    {
+        "id": "openrouter/deepseek/deepseek-r1",
+        "label": "DeepSeek R1",
+        "provider": "openrouter",
+    },
+    {
+        "id": "openrouter/meta-llama/llama-4-maverick",
+        "label": "Llama 4 Maverick",
+        "provider": "openrouter",
+    },
+    {
+        "id": "openrouter/google/gemini-2.5-pro-preview",
+        "label": "Gemini 2.5 Pro",
+        "provider": "openrouter",
+    },
+    {
+        "id": "openrouter/qwen/qwen3-235b-a22b",
+        "label": "Qwen3 235B",
+        "provider": "openrouter",
     },
 ]
 
@@ -137,9 +163,18 @@ async def llm_health_check() -> LLMHealthResponse:
 @router.get("/config/model")
 async def get_model() -> dict:
     """Get current model and available models. No auth required."""
+    models = list(AVAILABLE_MODELS)
+    if sdk_active():
+        models.insert(0, {
+            "id": "anthropic/claude-opus-4-6",
+            "label": "Claude (via Claude Code)",
+            "provider": "claude_sdk",
+            "recommended": True,
+        })
     return {
         "current": session_manager.config.model_name,
-        "available": AVAILABLE_MODELS,
+        "available": models,
+        "sdk_active": sdk_active(),
     }
 
 

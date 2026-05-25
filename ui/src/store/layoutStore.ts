@@ -34,7 +34,7 @@ export const useLayoutStore = create<LayoutStore>()(
         })),
     }),
     {
-      name: 'hf-agent-layout',
+      name: 'cast-layout',
       partialize: (state) => ({ themeMode: state.themeMode }),
     }
   )

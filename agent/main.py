@@ -97,8 +97,9 @@ def _get_hf_token() -> str | None:
         from huggingface_hub import HfApi
 
         api = HfApi()
-        token = api.token
-        if token:
+        _api_token = api.token
+        if isinstance(_api_token, str) and _api_token:
+            token = _api_token
             return token
     except Exception:
         pass
@@ -269,7 +270,7 @@ async def event_listener(
 ) -> None:
     """Background task that listens for events and displays them"""
     submission_id = [1000]
-    last_tool_name = [None]
+    last_tool_name: list[str | None] = [None]
     console = _create_rich_console()
     shimmer = _ThinkingShimmer(console)
     stream_buf = _StreamBuffer(console)
@@ -784,7 +785,7 @@ async def main():
 
     # Start agent loop in background
     config_path = Path(__file__).parent.parent / "configs" / "main_agent_config.json"
-    config = load_config(config_path)
+    config = load_config(str(config_path))
 
     # Create tool router with local mode
     tool_router = ToolRouter(
@@ -941,7 +942,7 @@ async def headless_main(
     print(f"HF token loaded", file=sys.stderr)
 
     config_path = Path(__file__).parent.parent / "configs" / "main_agent_config.json"
-    config = load_config(config_path)
+    config = load_config(str(config_path))
     config.yolo_mode = True  # Auto-approve everything in headless mode
 
     if model:
@@ -996,7 +997,7 @@ async def headless_main(
     console = _create_rich_console()
     shimmer = _ThinkingShimmer(console)
     stream_buf = _StreamBuffer(console)
-    _hl_last_tool = [None]
+    _hl_last_tool: list[str | None] = [None]
     _hl_sub_id = [1]
     shimmer.start()
 

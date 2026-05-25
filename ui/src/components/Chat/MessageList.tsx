@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useMemo } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
 import MessageBubble from './MessageBubble';
 import ActivityStatusBar from './ActivityStatusBar';
 import { useAgentStore } from '@/store/agentStore';
@@ -26,33 +25,14 @@ function WelcomeGreeting() {
   const greeting = firstName ? `${getGreeting()}, ${firstName}` : getGreeting();
 
   return (
-    <Box
-      sx={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        py: 8,
-        gap: 1,
-      }}
-    >
-      <Typography
-        sx={{
-          fontSize: { xs: '1.3rem', md: '1.6rem' },
-          color: 'var(--text)',
-          fontWeight: 600,
-          letterSpacing: '-0.02em',
-        }}
-      >
+    <div className="flex-1 flex flex-col items-center justify-center py-16 gap-2">
+      <p style={{ fontSize: '1.4rem', color: 'var(--text)', fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>
         {greeting}
-      </Typography>
-      <Typography
-        sx={{ color: 'var(--muted-text)', fontSize: '0.88rem' }}
-      >
+      </p>
+      <p style={{ color: 'var(--muted-text)', fontSize: '0.88rem', margin: 0 }}>
         What would you like to build today?
-      </Typography>
-    </Box>
+      </p>
+    </div>
   );
 }
 
@@ -105,26 +85,19 @@ export default function MessageList({ messages, isProcessing, approveTools, onUn
   }, [messages]);
 
   return (
-    <Box
+    <div
       ref={scrollContainerRef}
-      sx={{
-        flex: 1,
-        overflow: 'auto',
-        px: { xs: 0.5, sm: 1, md: 2 },
-        py: { xs: 2, md: 3 },
+      style={{ flex: 1, overflow: 'auto', padding: '16px 8px 24px', display: 'flex', flexDirection: 'column' }}
+    >
+      <div style={{
+        maxWidth: 840,
+        margin: '0 auto',
+        width: '100%',
         display: 'flex',
         flexDirection: 'column',
-      }}
-    >
-      <Stack
-        spacing={3}
-        sx={{
-          maxWidth: 840,
-          mx: 'auto',
-          width: '100%',
-          flex: messages.length === 0 && !isProcessing ? 1 : undefined,
-        }}
-      >
+        gap: 24,
+        flex: messages.length === 0 && !isProcessing ? 1 : undefined,
+      }}>
         {messages.length === 0 && !isProcessing ? (
           <WelcomeGreeting />
         ) : (
@@ -143,9 +116,8 @@ export default function MessageList({ messages, isProcessing, approveTools, onUn
         )}
 
         <ActivityStatusBar />
-
         <div />
-      </Stack>
-    </Box>
+      </div>
+    </div>
   );
 }

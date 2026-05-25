@@ -27,7 +27,7 @@ def _build_repo_url(repo_id: str, repo_type: str = "model") -> str:
     return f"https://huggingface.co/{repo_type}s/{repo_id}"
 
 
-def _format_size(size_bytes: int) -> str:
+def _format_size(size_bytes: float) -> str:
     """Format file size in human-readable form."""
     for unit in ["B", "KB", "MB", "GB", "TB"]:
         if size_bytes < 1024:
@@ -239,7 +239,7 @@ class HfRepoFilesTool:
 
 
 # Tool specification
-HF_REPO_FILES_TOOL_SPEC = {
+HF_REPO_FILES_TOOL_SPEC: dict[str, Any] = {
     "name": "hf_repo_files",
     "description": (
         "Read and write files in HF repos (models/datasets/spaces).\n\n"

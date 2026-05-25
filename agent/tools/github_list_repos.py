@@ -7,7 +7,7 @@ Efficiently discover repositories with flexible sorting options.
 import os
 from typing import Any, Dict, Literal, Optional
 
-import requests
+import requests  # type: ignore[import-untyped]
 
 from agent.tools.types import ToolResult
 
@@ -71,7 +71,7 @@ def list_repos(
 
     try:
         while True:
-            params = {
+            params: Dict[str, Any] = {
                 "page": page,
                 "per_page": per_page,
             }
@@ -199,7 +199,7 @@ def list_repos(
 
 
 # Tool specification
-GITHUB_LIST_REPOS_TOOL_SPEC = {
+GITHUB_LIST_REPOS_TOOL_SPEC: dict[str, Any] = {
     "name": "github_list_repos",
     "description": (
         "List and discover repositories for GitHub organizations or users with flexible sorting. "

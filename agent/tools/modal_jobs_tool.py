@@ -33,7 +33,7 @@ import time
 import uuid
 from datetime import datetime
 from threading import Lock
-from typing import Any, Awaitable, Callable, Dict, Optional, TYPE_CHECKING
+from typing import Any, Awaitable, Callable, Dict, Optional, TYPE_CHECKING, cast
 
 # IMPORTANT: do NOT import from agent.* at module top.
 #
@@ -110,7 +110,7 @@ class _JobRegistry:
         with self._lock:
             return self._jobs.get(call_id)
 
-    def list(self) -> list[dict[str, Any]]:
+    def list_jobs(self) -> list[dict[str, Any]]:
         with self._lock:
             return list(self._jobs.values())
 
@@ -397,7 +397,7 @@ class ModalJobsTool:
             job_type = "Docker"
 
         app = modal.App(f"ml-intern-job-{uuid.uuid4().hex[:8]}")
-        secrets = [modal.Secret.from_dict(secret_dict)] if secret_dict else []
+        secrets = [modal.Secret.from_dict(cast(dict[str, str | None], secret_dict))] if secret_dict else []
 
         fn_kwargs: dict[str, Any] = {
             "image": image,
@@ -427,8 +427,8 @@ class ModalJobsTool:
             worker = app.function(**fn_kwargs)(_python_job)
             launch_args: tuple = (script_b64, script_args, log_queue)
         else:
-            worker = app.function(**fn_kwargs)(_command_job)
-            launch_args = (list(command), log_queue)
+            worker = app.function(**fn_kwargs)(_command_job)  # type: ignore[assignment, arg-type]
+            launch_args = (list(command or []), log_queue)
 
         # Spawn the job in the background — the run() context only needs to
         # stay open long enough to register the Function; ``spawn`` returns
@@ -613,7 +613,7 @@ class ModalJobsTool:
     # ── ps / inspect / logs / cancel ───────────────────────────────────
 
     async def _list_jobs(self, args: Dict[str, Any]) -> ToolResult:
-        jobs = _REGISTRY.list()
+        jobs = _REGISTRY.list_jobs()
         if not args.get("all", False):
             jobs = [j for j in jobs if j.get("status") == "RUNNING"]
         if args.get("status"):

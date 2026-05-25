@@ -85,7 +85,7 @@ export const useSessionStore = create<SessionStore>()(
       },
     }),
     {
-      name: 'hf-agent-sessions',
+      name: 'cast-sessions',
       partialize: (state) => ({
         sessions: state.sessions,
         activeSessionId: state.activeSessionId,

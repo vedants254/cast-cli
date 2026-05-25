@@ -61,17 +61,19 @@ async def inspect_dataset(
         )
 
         # Process is-valid
-        if not isinstance(results[0], Exception):
+        r0 = results[0]
+        if not isinstance(r0, BaseException):
             try:
-                output_parts.append(_format_status(results[0].json()))
+                output_parts.append(_format_status(r0.json()))
             except Exception as e:
                 errors.append(f"is-valid: {e}")
 
         # Process splits and auto-detect config/split
         configs = []
-        if not isinstance(results[1], Exception):
+        r1 = results[1]
+        if not isinstance(r1, BaseException):
             try:
-                splits_data = results[1].json()
+                splits_data = r1.json()
                 configs = _extract_configs(splits_data)
                 if not config:
                     config = configs[0]["name"] if configs else "default"
@@ -88,9 +90,10 @@ async def inspect_dataset(
 
         # Process parquet (will be added at the end)
         parquet_section = None
-        if not isinstance(results[2], Exception):
+        r2 = results[2]
+        if not isinstance(r2, BaseException):
             try:
-                parquet_section = _format_parquet_files(results[2].json())
+                parquet_section = _format_parquet_files(r2.json())
             except Exception:
                 pass  # Silently skip if no parquet
 
@@ -111,18 +114,20 @@ async def inspect_dataset(
         )
 
         # Process info (schema)
-        if not isinstance(content_results[0], Exception):
+        cr0 = content_results[0]
+        if not isinstance(cr0, BaseException):
             try:
-                output_parts.append(_format_schema(content_results[0].json(), config))
+                output_parts.append(_format_schema(cr0.json(), config))
             except Exception as e:
                 errors.append(f"info: {e}")
 
         # Process sample rows
-        if not isinstance(content_results[1], Exception):
+        cr1 = content_results[1]
+        if not isinstance(cr1, BaseException):
             try:
                 output_parts.append(
                     _format_samples(
-                        content_results[1].json(), config, split, sample_rows
+                        cr1.json(), config, split, sample_rows
                     )
                 )
             except Exception as e:
@@ -270,7 +275,7 @@ def _format_messages_structure(messages_data: Any) -> str | None:
     roles_seen = set()
     has_tool_calls = False
     has_tool_results = False
-    message_keys = set()
+    message_keys: set[str] = set()
 
     for msg in messages_data:
         if not isinstance(msg, dict):
@@ -384,7 +389,7 @@ def _format_parquet_files(data: dict, max_rows: int = 10) -> str | None:
 
 
 # Tool specification
-HF_INSPECT_DATASET_TOOL_SPEC = {
+HF_INSPECT_DATASET_TOOL_SPEC: dict[str, Any] = {
     "name": "hf_inspect_dataset",
     "description": (
         "Inspect a HF dataset in one call: status, configs/splits, schema, sample rows, parquet info.\n\n"

@@ -1,4 +1,3 @@
-import { Box } from '@mui/material';
 import AppLayout from '@/components/Layout/AppLayout';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -8,9 +7,9 @@ function App() {
   useAuth();
 
   return (
-    <Box sx={{ height: '100vh', display: 'flex' }}>
+    <div style={{ height: '100vh', display: 'flex' }}>
       <AppLayout />
-    </Box>
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -12,6 +13,13 @@ from agent.config import load_config
 from agent.core.agent_loop import process_submission
 from agent.core.session import Event, OpType, Session
 from agent.core.tools import ToolRouter
+
+try:
+    from db import get_db
+    from models_db import SessionRecord
+    _DB_AVAILABLE = True
+except ImportError:
+    _DB_AVAILABLE = False
 
 # Get project root (parent of backend directory)
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -38,18 +46,57 @@ class Submission:
 logger = logging.getLogger(__name__)
 
 
+async def _persist_session(session_id: str, user_id: str, model: str) -> None:
+    if not _DB_AVAILABLE:
+        return
+    try:
+        async with get_db() as db:
+            record = SessionRecord(id=session_id, user_id=user_id, model=model, title="")
+            db.add(record)
+            await db.commit()
+    except Exception as e:
+        logger.warning("Failed to persist session %s to DB: %s", session_id, e)
+
+
+async def _deactivate_session(session_id: str) -> None:
+    if not _DB_AVAILABLE:
+        return
+    try:
+        async with get_db() as db:
+            record = await db.get(SessionRecord, session_id)
+            if record:
+                record.is_active = False
+                db.add(record)
+                await db.commit()
+    except Exception as e:
+        logger.warning("Failed to deactivate session %s in DB: %s", session_id, e)
+
+
 class EventBroadcaster:
     """Reads from the agent's event queue and fans out to SSE subscribers.
 
     Events that arrive when no subscribers are listening are discarded.
     With SSE each turn is a separate request, so there is no reconnect
     scenario that would need buffered replay.
+
+    If REDIS_URL env var is set, publishes events to Redis pub/sub on
+    channel ``cast:events:{session_id}`` in addition to in-process queues.
+    Falls back to asyncio-only if Redis is unavailable.
     """
 
-    def __init__(self, event_queue: asyncio.Queue):
+    def __init__(self, event_queue: asyncio.Queue, session_id: str = ""):
         self._source = event_queue
+        self._session_id = session_id
         self._subscribers: dict[int, asyncio.Queue] = {}
         self._counter = 0
+        self._redis_client: Any = None
+        redis_url = os.environ.get("REDIS_URL")
+        if redis_url:
+            try:
+                import redis.asyncio as aioredis
+                self._redis_client = aioredis.from_url(redis_url, decode_responses=True)
+            except Exception as e:
+                logger.warning("Redis unavailable, falling back to in-memory broadcast: %s", e)
 
     def subscribe(self) -> tuple[int, asyncio.Queue]:
         """Create a new subscriber. Returns (id, queue)."""
@@ -64,12 +111,19 @@ class EventBroadcaster:
 
     async def run(self) -> None:
         """Main loop — reads from source queue and broadcasts."""
+        channel = f"cast:events:{self._session_id}" if self._session_id else None
         while True:
             try:
                 event: Event = await self._source.get()
                 msg = {"event_type": event.event_type, "data": event.data}
                 for q in self._subscribers.values():
                     await q.put(msg)
+                if self._redis_client and channel:
+                    try:
+                        import json as _json
+                        await self._redis_client.publish(channel, _json.dumps(msg))
+                    except Exception as e:
+                        logger.warning("Redis publish failed: %s", e)
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -207,6 +261,7 @@ class SessionManager:
         )
         agent_session.task = task
 
+        asyncio.create_task(_persist_session(session_id, user_id, self.config.model_name))
         logger.info(f"Created session {session_id} for user {user_id}")
         return session_id
 
@@ -237,7 +292,7 @@ class SessionManager:
         session = agent_session.session
 
         # Start event broadcaster task
-        broadcaster = EventBroadcaster(event_queue)
+        broadcaster = EventBroadcaster(event_queue, session_id=session_id)
         agent_session.broadcaster = broadcaster
         broadcast_task = asyncio.create_task(broadcaster.run())
 
@@ -380,6 +435,7 @@ class SessionManager:
             except asyncio.CancelledError:
                 pass
 
+        asyncio.create_task(_deactivate_session(session_id))
         return True
 
     def get_session_owner(self, session_id: str) -> str | None:

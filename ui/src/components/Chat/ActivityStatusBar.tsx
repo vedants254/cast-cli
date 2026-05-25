@@ -1,12 +1,4 @@
-import { Box, Typography } from '@mui/material';
-import { keyframes } from '@mui/system';
 import { useAgentStore, type ActivityStatus } from '@/store/agentStore';
-
-const shimmer = keyframes`
-  0% { background-position: -100% center; }
-  50% { background-position: 200% center; }
-  100% { background-position: -100% center; }
-`;
 
 const TOOL_LABELS: Record<string, string> = {
   sandbox_create: 'Creating sandbox for code development, this might take 1-2 minutes',
@@ -60,23 +52,17 @@ function formatResearchStatus(raw: string): string {
     return p ? `Reading docs: ${p}` : 'Fetching docs';
   }
   if (toolName === 'hf_inspect_dataset') {
-    const d = args.dataset as string;
-    return d ? `Inspecting dataset: ${d}` : 'Inspecting dataset';
+    return args.dataset ? `Inspecting dataset: ${args.dataset}` : 'Inspecting dataset';
   }
   if (toolName === 'hf_papers') {
     const op = args.operation as string;
     const detail = (args.query) || (args.arxiv_id) || (args.positive_ids);
     const opLabels: Record<string, string> = {
-      trending: 'Browsing trending papers',
-      search: 'Searching papers',
-      paper_details: 'Reading paper details',
-      read_paper: 'Reading paper',
-      citation_graph: 'Tracing citations',
-      snippet_search: 'Searching paper passages',
-      recommend: 'Finding similar papers',
-      find_datasets: 'Finding paper datasets',
-      find_models: 'Finding paper models',
-      find_collections: 'Finding paper collections',
+      trending: 'Browsing trending papers', search: 'Searching papers',
+      paper_details: 'Reading paper details', read_paper: 'Reading paper',
+      citation_graph: 'Tracing citations', snippet_search: 'Searching paper passages',
+      recommend: 'Finding similar papers', find_datasets: 'Finding paper datasets',
+      find_models: 'Finding paper models', find_collections: 'Finding paper collections',
       find_all_resources: 'Finding paper resources',
     };
     const base = (op && opLabels[op]) || 'Searching papers';
@@ -121,9 +107,9 @@ export default function ActivityStatusBar() {
   const label = statusLabel(activityStatus);
 
   return (
-    <Box sx={{ px: 2, py: 0.5, minHeight: 28, display: 'flex', alignItems: 'center' }}>
-      <Typography
-        sx={{
+    <div className="px-2 py-1 min-h-[28px] flex items-center">
+      <span
+        style={{
           fontSize: '0.72rem',
           fontWeight: 500,
           letterSpacing: '0.01em',
@@ -132,11 +118,18 @@ export default function ActivityStatusBar() {
           backgroundClip: 'text',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
-          animation: `${shimmer} 4s ease-in-out infinite`,
+          animation: 'shimmer 4s ease-in-out infinite',
         }}
       >
         {label}{activityStatus.type !== 'cancelled' && '...'}
-      </Typography>
-    </Box>
+      </span>
+      <style>{`
+        @keyframes shimmer {
+          0% { background-position: -100% center; }
+          50% { background-position: 200% center; }
+          100% { background-position: -100% center; }
+        }
+      `}</style>
+    </div>
   );
 }

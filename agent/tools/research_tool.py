@@ -168,7 +168,7 @@ Aim for 500-1500 words max. Include actual code snippets from examples you read,
 not paraphrased descriptions.
 """
 
-RESEARCH_TOOL_SPEC = {
+RESEARCH_TOOL_SPEC: dict[str, Any] = {
     "name": "research",
     "description": (
         "Spawn a research sub-agent to explore documentation, codebases, "

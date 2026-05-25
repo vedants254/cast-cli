@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from whoosh.analysis import StemmingAnalyzer
 from whoosh.fields import ID, TEXT, Schema
 from whoosh.filedb.filestore import RamStorage
@@ -107,13 +107,17 @@ async def _fetch_endpoint_docs(hf_token: str, endpoint: str) -> list[dict[str, s
 
         soup = BeautifulSoup(resp.text, "html.parser")
         sidebar = soup.find("nav", class_=lambda x: x and "flex-auto" in x)
-        if not sidebar:
+        if not sidebar or not isinstance(sidebar, Tag):
             raise ValueError(f"Could not find navigation sidebar for '{endpoint}'")
 
         nav_items = []
         for link in sidebar.find_all("a", href=True):
-            href = link["href"]
-            page_url = f"https://huggingface.co{href}" if href.startswith("/") else href
+            if not isinstance(link, Tag):
+                continue
+            raw_href = link["href"]
+            if not isinstance(raw_href, str):
+                continue
+            page_url = f"https://huggingface.co{raw_href}" if raw_href.startswith("/") else raw_href
             nav_items.append({"title": link.get_text(strip=True), "url": page_url})
 
         if not nav_items:
@@ -626,7 +630,7 @@ def _format_parameters(parameters: list[dict[str, Any]]) -> str:
     query_params = [p for p in parameters if p.get("in") == "query"]
     header_params = [p for p in parameters if p.get("in") == "header"]
 
-    output = []
+    output: list[str] = []
 
     for label, params in [
         ("Path Parameters", path_params),
@@ -876,7 +880,7 @@ DOC_ENDPOINTS = [
     "google-cloud",
 ]
 
-EXPLORE_HF_DOCS_TOOL_SPEC = {
+EXPLORE_HF_DOCS_TOOL_SPEC: dict[str, Any] = {
     "name": "explore_hf_docs",
     "description": (
         "Browse HF documentation structure — discover all available documentation with 200-char previews.\n\n"
@@ -954,7 +958,7 @@ EXPLORE_HF_DOCS_TOOL_SPEC = {
     },
 }
 
-HF_DOCS_FETCH_TOOL_SPEC = {
+HF_DOCS_FETCH_TOOL_SPEC: dict[str, Any] = {
     "name": "fetch_hf_docs",
     "description": (
         "Fetch full markdown content of an HF documentation page. Use after explore_hf_docs.\n\n"

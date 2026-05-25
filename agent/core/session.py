@@ -90,6 +90,8 @@ class Session:
         self.tool_router = tool_router
         self.stream = stream
         tool_specs = tool_router.get_tool_specs_for_llm() if tool_router else []
+        if config is None:
+            config = Config(model_name="anthropic/claude-sonnet-4-5-20250929")
         self.context_manager = context_manager or ContextManager(
             max_context=_get_max_tokens_safe(config.model_name),
             compact_size=0.1,

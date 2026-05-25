@@ -7,7 +7,7 @@ Lists all files in a repository and performs deterministic keyword search.
 import os
 from typing import Any, Dict, List
 
-import requests
+import requests  # type: ignore[import-untyped]
 from thefuzz import fuzz
 
 from agent.tools.types import ToolResult
@@ -402,7 +402,7 @@ def find_examples(
 
 
 # Tool specification
-GITHUB_FIND_EXAMPLES_TOOL_SPEC = {
+GITHUB_FIND_EXAMPLES_TOOL_SPEC: dict[str, Any] = {
     "name": "github_find_examples",
     "description": (
         "Find working example scripts in GitHub repositories (from a list of predetermined directories e.g. examples/, scripts/, tutorials/, etc.). "

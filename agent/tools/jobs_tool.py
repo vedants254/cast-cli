@@ -397,7 +397,7 @@ class HfJobsTool:
         for _ in range(max_retries):
             try:
                 # Use a queue to bridge sync generator to async consumer
-                queue = asyncio.Queue()
+                queue: asyncio.Queue[Any] = asyncio.Queue()
                 loop = asyncio.get_running_loop()
 
                 def log_producer():
@@ -943,7 +943,7 @@ To inspect, call this tool with `{{"operation": "scheduled inspect", "scheduled_
 
 
 # Tool specification for agent registration
-HF_JOBS_TOOL_SPEC = {
+HF_JOBS_TOOL_SPEC: dict[str, Any] = {
     "name": "hf_jobs",
     "description": (
         "Execute Python scripts or Docker containers on HF cloud infrastructure.\n\n"

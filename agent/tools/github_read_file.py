@@ -10,7 +10,7 @@ import os
 from typing import Any, Dict, Optional
 
 import nbformat
-import requests
+import requests  # type: ignore[import-untyped]
 from nbconvert import MarkdownExporter
 from nbconvert.preprocessors import ClearOutputPreprocessor, TagRemovePreprocessor
 
@@ -247,7 +247,7 @@ def read_file(
 
 
 # Tool specification
-GITHUB_READ_FILE_TOOL_SPEC = {
+GITHUB_READ_FILE_TOOL_SPEC: dict[str, Any] = {
     "name": "github_read_file",
     "description": (
         "Read file contents from GitHub repositories. Returns first 300 lines by default. "

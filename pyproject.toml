@@ -12,6 +12,7 @@ dependencies = [
     # Agent runtime dependencies
     "requests>=2.33.0",
     "litellm>=1.83.0",
+    "anthropic>=0.40.0",
     "huggingface-hub>=1.0.1",
     "fastmcp>=3.2.0",
     "prompt-toolkit>=3.0.0",
@@ -25,6 +26,15 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "httpx>=0.27.0",
     "websockets>=13.0",
+    # Persistence
+    "aiosqlite>=0.20",
+    "sqlmodel>=0.0.21",
+    # Redis pub/sub (optional — EventBroadcaster falls back to asyncio if REDIS_URL absent)
+    "redis[asyncio]>=5.0",
+    # OpenTelemetry (optional — only activated by OTEL_EXPORTER_OTLP_ENDPOINT)
+    "opentelemetry-sdk>=1.20",
+    "opentelemetry-exporter-otlp>=1.20",
+    "opentelemetry-instrumentation-fastapi>=0.41b0",
     # Modal compute backend (sandboxes, jobs, asgi deployment)
     "modal>=0.66",
 ]

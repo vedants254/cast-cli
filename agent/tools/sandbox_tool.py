@@ -226,6 +226,7 @@ async def sandbox_create_handler(
     if error:
         return error, False
 
+    assert sb is not None
     return (
         f"Sandbox created: {sb.space_id}\n"
         f"URL: {sb.url}\n"

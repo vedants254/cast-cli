@@ -82,7 +82,7 @@ def get_current_plan() -> List[Dict[str, str]]:
 
 
 # Tool specification
-PLAN_TOOL_SPEC = {
+PLAN_TOOL_SPEC: dict[str, Any] = {
     "name": "plan_tool",
     "description": (
         "Track progress on multi-step tasks with a todo list (pending/in_progress/completed).\n\n"

@@ -1,4 +1,4 @@
-"""FastAPI application for HF Agent web interface."""
+"""FastAPI application for cast."""
 
 import logging
 import os
@@ -11,6 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from routes.agent import router as agent_router
 from routes.auth import router as auth_router
+from db import init_db
+from telemetry import setup_otel
 
 # Load .env from project root (parent directory)
 load_dotenv(Path(__file__).parent.parent / ".env")
@@ -26,13 +28,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
-    logger.info("Starting HF Agent backend...")
+    setup_otel()
+    await init_db()
+    logger.info("Starting cast backend...")
     yield
-    logger.info("Shutting down HF Agent backend...")
+    logger.info("Shutting down cast backend...")
 
 
 app = FastAPI(
-    title="HF Agent",
+    title="cast",
     description="ML Engineering Assistant API",
     version="1.0.0",
     lifespan=lifespan,
@@ -69,7 +73,7 @@ else:
 async def api_root():
     """API root endpoint."""
     return {
-        "name": "HF Agent API",
+        "name": "cast API",
         "version": "1.0.0",
         "docs": "/docs",
     }

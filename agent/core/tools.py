@@ -120,7 +120,7 @@ class ToolSpec:
     name: str
     description: str
     parameters: dict[str, Any]
-    handler: Optional[Callable[[dict[str, Any]], Awaitable[tuple[str, bool]]]] = None
+    handler: Optional[Callable[..., Awaitable[tuple[str, bool]]]] = None
 
 
 class ToolRouter:
@@ -162,6 +162,7 @@ class ToolRouter:
         self.tools[tool.name] = tool
 
     async def register_mcp_tools(self) -> None:
+        assert self.mcp_client is not None
         tools = await self.mcp_client.list_tools()
         registered_names = []
         skipped_count = 0
@@ -173,7 +174,7 @@ class ToolRouter:
             self.register_tool(
                 ToolSpec(
                     name=tool.name,
-                    description=tool.description,
+                    description=tool.description or "",
                     parameters=tool.inputSchema,
                     handler=None,
                 )
@@ -274,7 +275,7 @@ class ToolRouter:
             return await tool.handler(arguments)
 
         # Otherwise, use MCP client
-        if self._mcp_initialized:
+        if self._mcp_initialized and self.mcp_client is not None:
             try:
                 result = await self.mcp_client.call_tool(tool_name, arguments)
                 output = convert_mcp_content_to_string(result.content)

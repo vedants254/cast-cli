@@ -238,7 +238,7 @@ export default function AppLayout() {
                 fontSize: { xs: '0.9rem', md: '0.95rem' },
               }}
             >
-              ML Intern
+              cast
             </Typography>
           </Box>
 

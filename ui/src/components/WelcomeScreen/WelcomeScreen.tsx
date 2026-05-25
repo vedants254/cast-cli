@@ -169,7 +169,7 @@ export default function WelcomeScreen() {
   const isDevUser = user?.username === 'dev';
 
   const [iframeOrgJoined, setIframeOrgJoined] = useState(() => {
-    try { return localStorage.getItem('hf-agent-org-joined') === '1'; } catch { return false; }
+    try { return localStorage.getItem('cast-org-joined') === '1'; } catch { return false; }
   });
   const joinLinkOpened = useRef(false);
 
@@ -178,7 +178,7 @@ export default function WelcomeScreen() {
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible' || !joinLinkOpened.current) return;
       joinLinkOpened.current = false;
-      try { localStorage.setItem('hf-agent-org-joined', '1'); } catch { /* ignore */ }
+      try { localStorage.setItem('cast-org-joined', '1'); } catch { /* ignore */ }
       setIframeOrgJoined(true);
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -271,7 +271,7 @@ export default function WelcomeScreen() {
             letterSpacing: '0.12em',
           }}
         >
-          ML Intern
+          cast
         </Typography>
       </Box>
 
@@ -379,7 +379,7 @@ export default function WelcomeScreen() {
             <Box sx={{ borderTop: '1px solid var(--border)' }} />
             <SetupStep
               stepNumber={2}
-              title="Open ML Intern"
+              title="Open cast"
               description="Open the agent in a full browser tab."
               status={isOrgMember ? 'active' : 'locked'}
               lockedReason="Join the organization first."

@@ -6,7 +6,9 @@ import asyncio
 import json
 import logging
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Generator
 
 from litellm import ChatCompletionMessageToolCall, Message, acompletion
 from litellm.exceptions import ContextWindowExceededError
@@ -20,11 +22,30 @@ if os.environ.get("LITELLM_DEBUG", "").lower() in ("1", "true", "yes"):
 
     _litellm._turn_on_debug()
 
+from agent.backends.router import get_backend
 from agent.config import Config
 from agent.core.doom_loop import check_for_doom_loop
 from agent.core.session import Event, OpType, Session
 from agent.core.tools import ToolRouter
 from agent.tools.jobs_tool import CPU_FLAVORS
+
+try:
+    from opentelemetry import trace as _otel_trace
+    _OTEL_AVAILABLE = True
+except ImportError:
+    _OTEL_AVAILABLE = False
+
+
+@contextmanager
+def _maybe_span(name: str, **attrs: str) -> Generator[None, None, None]:
+    if _OTEL_AVAILABLE:
+        _tracer = _otel_trace.get_tracer("cast")
+        with _tracer.start_as_current_span(name) as span:
+            for k, v in attrs.items():
+                span.set_attribute(k, v)
+            yield
+    else:
+        yield
 
 logger = logging.getLogger(__name__)
 
@@ -364,6 +385,7 @@ async def _call_llm_streaming(
     token_count = 0
     finish_reason = None
 
+    assert response is not None
     async for chunk in response:
         if session.is_cancelled:
             tool_calls_acc.clear()
@@ -458,6 +480,8 @@ async def _call_llm_non_streaming(
                 continue
             raise
 
+    if response is None:
+        raise RuntimeError("LLM returned no response after retries")
     choice = response.choices[0]
     message = choice.message
     content = message.content or None
@@ -502,6 +526,8 @@ class Handlers:
         history stays valid) and notifies the frontend that those tools were
         abandoned.
         """
+        if session.pending_approval is None:
+            return
         tool_calls = session.pending_approval.get("tool_calls", [])
         for tc in tool_calls:
             tool_name = tc.function.name
@@ -592,18 +618,10 @@ class Handlers:
             messages = session.context_manager.get_messages()
             tools = session.tool_router.get_tool_specs_for_llm()
             try:
-                # ── Call the LLM (streaming or non-streaming) ──
-                llm_params = _resolve_hf_router_params(
-                    session.config.model_name, session.hf_token
-                )
-                if session.stream:
-                    llm_result = await _call_llm_streaming(
-                        session, messages, tools, llm_params
-                    )
-                else:
-                    llm_result = await _call_llm_non_streaming(
-                        session, messages, tools, llm_params
-                    )
+                # ── Call the LLM via router (LiteLLM or Claude Agent SDK) ──
+                with _maybe_span("llm.call", model=session.config.model_name):
+                    _call_llm = get_backend(session.config.model_name)
+                    llm_result = await _call_llm(session, messages, tools)
 
                 content = llm_result.content
                 tool_calls_acc = llm_result.tool_calls_acc
@@ -706,7 +724,7 @@ class Handlers:
                 for tc in tool_calls:
                     try:
                         args = json.loads(tc.function.arguments)
-                        good_tools.append((tc, tc.function.name, args))
+                        good_tools.append((tc, tc.function.name or "", args))
                     except (json.JSONDecodeError, TypeError, ValueError):
                         logger.warning(
                             "Malformed arguments for tool_call %s (%s) — skipping",
@@ -780,9 +798,9 @@ class Handlers:
                     # 1. Validate args upfront
                     parsed_tools: list[tuple[ToolCall, str, dict, bool, str]] = []
                     for tc, tool_name, tool_args in non_approval_tools:
-                        args_valid, error_msg = _validate_tool_args(tool_args)
+                        args_valid, raw_error = _validate_tool_args(tool_args)
                         parsed_tools.append(
-                            (tc, tool_name, tool_args, args_valid, error_msg)
+                            (tc, tool_name, tool_args, args_valid, raw_error or "")
                         )
 
                     # 2. Send all tool_call events upfront (so frontend shows them all)
@@ -809,9 +827,10 @@ class Handlers:
                     ) -> tuple[ToolCall, str, dict, str, bool]:
                         if not valid:
                             return (tc, name, args, err, False)
-                        out, ok = await session.tool_router.call_tool(
-                            name, args, session=session
-                        )
+                        with _maybe_span("tool.call", tool_name=name):
+                            out, ok = await session.tool_router.call_tool(
+                                name, args, session=session
+                            )
                         return (tc, name, args, out, ok)
 
                     gather_task = asyncio.ensure_future(
@@ -939,9 +958,9 @@ class Handlers:
             except Exception as e:
                 import traceback
 
-                error_msg = _friendly_error_message(e)
-                if error_msg is None:
-                    error_msg = str(e) + "\n" + traceback.format_exc()
+                error_msg = _friendly_error_message(e) or (
+                    str(e) + "\n" + traceback.format_exc()
+                )
 
                 await session.send_event(
                     Event(
@@ -1098,9 +1117,10 @@ class Handlers:
                 )
             )
 
-            output, success = await session.tool_router.call_tool(
-                tool_name, tool_args, session=session, tool_call_id=tc.id
-            )
+            with _maybe_span("tool.call", tool_name=tool_name):
+                output, success = await session.tool_router.call_tool(
+                    tool_name, tool_args, session=session, tool_call_id=tc.id
+                )
 
             return (tc, tool_name, output, success, was_edited)
 
@@ -1304,6 +1324,7 @@ async def submission_loop(
             directory="session_logs", repo_id=config.session_dataset_repo
         )
 
+    assert tool_router is not None
     try:
         # Main processing loop
         async with tool_router:

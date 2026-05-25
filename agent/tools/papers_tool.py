@@ -153,7 +153,7 @@ def _parse_paper_html(html: str) -> dict[str, Any]:
     # Abstract
     abstract_el = soup.find("div", class_="ltx_abstract")
     abstract = ""
-    if abstract_el:
+    if abstract_el and isinstance(abstract_el, Tag):
         # Skip the "Abstract" heading itself
         for child in abstract_el.children:
             if isinstance(child, Tag) and child.name in ("h6", "h2", "h3", "p", "span"):
@@ -168,6 +168,8 @@ def _parse_paper_html(html: str) -> dict[str, Any]:
     headings = soup.find_all(["h2", "h3"], class_=lambda c: c and "ltx_title" in c)
 
     for heading in headings:
+        if not isinstance(heading, Tag):
+            continue
         level = 2 if heading.name == "h2" else 3
         heading_text = heading.get_text(separator=" ", strip=True)
 
@@ -188,7 +190,7 @@ def _parse_paper_html(html: str) -> dict[str, Any]:
 
         # Also check parent section element for contained paragraphs
         parent_section = heading.find_parent("section")
-        if parent_section and not text_parts:
+        if parent_section and isinstance(parent_section, Tag) and not text_parts:
             for p in parent_section.find_all("p", recursive=False):
                 text_parts.append(p.get_text(separator=" ", strip=True))
 
@@ -981,26 +983,29 @@ async def _op_find_all_resources(args: dict[str, Any], limit: int) -> ToolResult
     total = 0
 
     # Datasets
-    if isinstance(results[0], Exception):
-        sections.append(f"## Datasets\nError: {results[0]}")
+    r0 = results[0]
+    if isinstance(r0, BaseException):
+        sections.append(f"## Datasets\nError: {r0}")
     else:
-        datasets = results[0].json()
+        datasets = r0.json()
         total += len(datasets)
         sections.append(_format_datasets_compact(datasets[:per_cat]))
 
     # Models
-    if isinstance(results[1], Exception):
-        sections.append(f"## Models\nError: {results[1]}")
+    r1 = results[1]
+    if isinstance(r1, BaseException):
+        sections.append(f"## Models\nError: {r1}")
     else:
-        models = results[1].json()
+        models = r1.json()
         total += len(models)
         sections.append(_format_models_compact(models[:per_cat]))
 
     # Collections
-    if isinstance(results[2], Exception):
-        sections.append(f"## Collections\nError: {results[2]}")
+    r2 = results[2]
+    if isinstance(r2, BaseException):
+        sections.append(f"## Collections\nError: {r2}")
     else:
-        collections = results[2].json()
+        collections = r2.json()
         total += len(collections)
         sections.append(_format_collections_compact(collections[:per_cat]))
 
@@ -1115,6 +1120,7 @@ async def _op_recommend(args: dict[str, Any], limit: int) -> ToolResult:
             data = resp.json()
         else:
             # Single-paper recommendations (cached)
+            assert arxiv_id is not None
             data = await _s2_get_json(
                 client,
                 f"/recommendations/v1/papers/forpaper/{_s2_paper_id(arxiv_id)}",
@@ -1162,7 +1168,7 @@ _OPERATIONS = {
 # Tool spec + handler
 # ---------------------------------------------------------------------------
 
-HF_PAPERS_TOOL_SPEC = {
+HF_PAPERS_TOOL_SPEC: dict[str, Any] = {
     "name": "hf_papers",
     "description": (
         "Discover ML research papers, analyze citations, search paper contents, and find linked resources.\n\n"
