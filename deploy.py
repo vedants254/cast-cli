@@ -8,9 +8,9 @@ The container is pinned to one instance (min_containers=1, max_containers=1)
 because the backend keeps per-session agent state in process memory.
 Horizontal scaling requires moving session state to a shared store first.
 
-Secrets come from a single ``modal.Secret`` named ``ml-intern-secrets``::
+Secrets come from a single ``modal.Secret`` named ``cast-secrets``::
 
-    modal secret create ml-intern-secrets \
+    modal secret create cast-secrets \
         ANTHROPIC_API_KEY=... HF_TOKEN=... \
         OAUTH_CLIENT_ID=... OAUTH_CLIENT_SECRET=... \
         OPENID_PROVIDER_URL=https://huggingface.co \
@@ -44,8 +44,8 @@ image = (
 if STATIC_DIR.exists():
     image = image.add_local_dir(STATIC_DIR, "/root/static")
 
-app = modal.App("ml-intern")
-secrets = [modal.Secret.from_name("ml-intern-secrets")]
+app = modal.App("cast")
+secrets = [modal.Secret.from_name("cast-secrets")]
 
 
 @app.function(

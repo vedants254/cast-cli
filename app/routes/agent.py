@@ -163,18 +163,18 @@ async def llm_health_check() -> LLMHealthResponse:
 @router.get("/config/model")
 async def get_model() -> dict:
     """Get current model and available models. No auth required."""
-    models = list(AVAILABLE_MODELS)
-    if sdk_active():
-        models.insert(0, {
-            "id": "anthropic/claude-opus-4-6",
-            "label": "Claude (via Claude Code)",
-            "provider": "claude_sdk",
-            "recommended": True,
-        })
+    is_sdk = sdk_active()
+    models = []
+    for m in AVAILABLE_MODELS:
+        entry = dict(m)
+        if is_sdk and entry.get("provider") == "anthropic":
+            entry["label"] = entry["label"] + " (via Claude Code)"
+            entry["sdk"] = True
+        models.append(entry)
     return {
         "current": session_manager.config.model_name,
         "available": models,
-        "sdk_active": sdk_active(),
+        "sdk_active": is_sdk,
     }
 
 

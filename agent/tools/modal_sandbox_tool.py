@@ -128,7 +128,7 @@ def _get_modal_app():
         # ``Sandbox.create`` requires an App handle; using a stable name lets
         # multiple backend processes share telemetry under one App in the
         # Modal dashboard.
-        _MODAL_APP = modal.App.lookup("ml-intern-sandbox", create_if_missing=True)
+        _MODAL_APP = modal.App.lookup("cast-sandbox", create_if_missing=True)
         return _MODAL_APP, _MODAL_IMAGE
 
 

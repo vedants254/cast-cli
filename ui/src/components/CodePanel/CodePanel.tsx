@@ -1,15 +1,6 @@
 import { useRef, useEffect, useMemo, useState, useCallback } from 'react';
-import { Box, Stack, Typography, IconButton, Button, Tooltip } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
-import CodeIcon from '@mui/icons-material/Code';
-import ArticleIcon from '@mui/icons-material/Article';
-import EditIcon from '@mui/icons-material/Edit';
-import UndoIcon from '@mui/icons-material/Undo';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import CheckIcon from '@mui/icons-material/Check';
+import { X, Circle, CheckCircle, Play, Code, FileText, PencilSimple, ArrowCounterClockwise, Copy, Check } from 'phosphor-react';
+import { Tooltip } from '@/components/ui/tooltip';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus, vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import ReactMarkdown from 'react-markdown';
@@ -19,74 +10,11 @@ import { useLayoutStore } from '@/store/layoutStore';
 import { processLogs } from '@/utils/logProcessor';
 import type { PanelView } from '@/store/agentStore';
 
-// ── Helpers ──────────────────────────────────────────────────────
-
 function PlanStatusIcon({ status }: { status: string }) {
-  if (status === 'completed') return <CheckCircleIcon sx={{ fontSize: 16, color: 'var(--accent-green)' }} />;
-  if (status === 'in_progress') return <PlayCircleOutlineIcon sx={{ fontSize: 16, color: 'var(--accent-yellow)' }} />;
-  return <RadioButtonUncheckedIcon sx={{ fontSize: 16, color: 'var(--muted-text)', opacity: 0.5 }} />;
+  if (status === 'completed') return <CheckCircle size={16} weight="fill" style={{ color: 'var(--accent-green)' }} />;
+  if (status === 'in_progress') return <Play size={16} weight="fill" style={{ color: 'var(--accent-yellow)' }} />;
+  return <Circle size={16} style={{ color: 'var(--muted-text)', opacity: 0.5 }} />;
 }
-
-// ── Markdown styles (adapts via CSS vars) ────────────────────────
-const markdownSx = {
-  color: 'var(--text)',
-  fontSize: '13px',
-  lineHeight: 1.6,
-  '& p': { m: 0, mb: 1.5, '&:last-child': { mb: 0 } },
-  '& pre': {
-    bgcolor: 'var(--code-bg)',
-    p: 1.5,
-    borderRadius: 1,
-    overflow: 'auto',
-    fontSize: '12px',
-    border: '1px solid var(--tool-border)',
-  },
-  '& code': {
-    bgcolor: 'var(--hover-bg)',
-    px: 0.5,
-    py: 0.25,
-    borderRadius: 0.5,
-    fontSize: '12px',
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-  },
-  '& pre code': { bgcolor: 'transparent', p: 0 },
-  '& a': {
-    color: 'var(--accent-yellow)',
-    textDecoration: 'none',
-    '&:hover': { textDecoration: 'underline' },
-  },
-  '& ul, & ol': { pl: 2.5, my: 1 },
-  '& li': { mb: 0.5 },
-  '& table': {
-    borderCollapse: 'collapse',
-    width: '100%',
-    my: 2,
-    fontSize: '12px',
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-  },
-  '& th': {
-    borderBottom: '2px solid var(--border-hover)',
-    textAlign: 'left',
-    p: 1,
-    fontWeight: 600,
-  },
-  '& td': {
-    borderBottom: '1px solid var(--tool-border)',
-    p: 1,
-  },
-  '& h1, & h2, & h3, & h4': { mt: 2, mb: 1, fontWeight: 600 },
-  '& h1': { fontSize: '1.25rem' },
-  '& h2': { fontSize: '1.1rem' },
-  '& h3': { fontSize: '1rem' },
-  '& blockquote': {
-    borderLeft: '3px solid var(--accent-yellow)',
-    pl: 2,
-    ml: 0,
-    color: 'var(--muted-text)',
-  },
-} as const;
-
-// ── View toggle button ──────────────────────────────────────────
 
 function ViewToggle({ view, icon, label, isActive, onClick }: {
   view: PanelView;
@@ -96,36 +24,24 @@ function ViewToggle({ view, icon, label, isActive, onClick }: {
   onClick: (v: PanelView) => void;
 }) {
   return (
-    <Box
+    <div
       onClick={() => onClick(view)}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 0.5,
-        px: 1.5,
-        py: 0.75,
-        borderRadius: 1,
-        cursor: 'pointer',
-        fontSize: '0.7rem',
-        fontWeight: 600,
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-        whiteSpace: 'nowrap',
+      style={{
+        display: 'flex', alignItems: 'center', gap: 4,
+        padding: '6px 12px', borderRadius: 4, cursor: 'pointer',
+        fontSize: '0.7rem', fontWeight: 600,
+        textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap',
         color: isActive ? 'var(--text)' : 'var(--muted-text)',
-        bgcolor: isActive ? 'var(--tab-active-bg)' : 'transparent',
-        border: '1px solid',
-        borderColor: isActive ? 'var(--tab-active-border)' : 'transparent',
+        backgroundColor: isActive ? 'var(--tab-active-bg)' : 'transparent',
+        border: `1px solid ${isActive ? 'var(--tab-active-border)' : 'transparent'}`,
         transition: 'all 0.15s ease',
-        '&:hover': { bgcolor: 'var(--tab-hover-bg)' },
       }}
     >
       {icon}
       <span>{label}</span>
-    </Box>
+    </div>
   );
 }
-
-// ── Component ────────────────────────────────────────────────────
 
 export default function CodePanel() {
   const { panelData, panelView, panelEditable, setPanelView, updatePanelScript, setEditedScript, plan } =
@@ -150,26 +66,17 @@ export default function CodePanel() {
   const isEditableScript = panelView === 'script' && panelEditable;
   const hasUnsavedChanges = isEditing && editedContent !== originalContent;
 
-  // Reset input toggle when panel data changes
-  useEffect(() => {
-    setShowInput(false);
-  }, [panelData]);
+  useEffect(() => { setShowInput(false); }, [panelData]);
 
-  // Sync edited content when panel data changes
   useEffect(() => {
     if (panelData?.script?.content && panelView === 'script' && panelEditable) {
       setOriginalContent(panelData.script.content);
-      if (!isEditing) {
-        setEditedContent(panelData.script.content);
-      }
+      if (!isEditing) setEditedContent(panelData.script.content);
     }
   }, [panelData?.script?.content, panelView, panelEditable, isEditing]);
 
-  // Exit editing when switching away from script view or losing editable
   useEffect(() => {
-    if (!isEditableScript && isEditing) {
-      setIsEditing(false);
-    }
+    if (!isEditableScript && isEditing) setIsEditing(false);
   }, [isEditableScript, isEditing]);
 
   const handleStartEdit = useCallback(() => {
@@ -190,9 +97,7 @@ export default function CodePanel() {
     if (editedContent !== originalContent) {
       updatePanelScript(editedContent);
       const toolCallId = panelData?.parameters?.tool_call_id as string | undefined;
-      if (toolCallId) {
-        setEditedScript(toolCallId, editedContent);
-      }
+      if (toolCallId) setEditedScript(toolCallId, editedContent);
       setOriginalContent(editedContent);
     }
     setIsEditing(false);
@@ -221,11 +126,8 @@ export default function CodePanel() {
     return visibleSection.content;
   }, [visibleSection?.content, visibleSection?.language]);
 
-  // Auto-scroll only for live log streaming, not when opening panel
   const hasAutoScrolled = useRef(false);
-  useEffect(() => {
-    hasAutoScrolled.current = false;
-  }, [panelData]);
+  useEffect(() => { hasAutoScrolled.current = false; }, [panelData]);
   useEffect(() => {
     if (scrollRef.current && panelView === 'output' && hasAutoScrolled.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -233,18 +135,11 @@ export default function CodePanel() {
     hasAutoScrolled.current = true;
   }, [displayContent, panelView]);
 
-  // ── Syntax-highlighted code block (DRY) ────────────────────────
   const renderSyntaxBlock = (language: string) => (
     <SyntaxHighlighter
       language={language}
       style={syntaxTheme}
-      customStyle={{
-        margin: 0,
-        padding: 0,
-        background: 'transparent',
-        fontSize: '13px',
-        fontFamily: 'inherit',
-      }}
+      customStyle={{ margin: 0, padding: 0, background: 'transparent', fontSize: '13px', fontFamily: 'inherit' }}
       wrapLines
       wrapLongLines
     >
@@ -252,30 +147,25 @@ export default function CodePanel() {
     </SyntaxHighlighter>
   );
 
-  // ── Content renderer ───────────────────────────────────────────
   const renderContent = () => {
     if (!visibleSection?.content) {
       return (
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', opacity: 0.5 }}>
-          <Typography variant="caption">NO CONTENT TO DISPLAY</Typography>
-        </Box>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', opacity: 0.5 }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>NO CONTENT TO DISPLAY</span>
+        </div>
       );
     }
 
     if (!showInput && isEditing && isEditableScript) {
       return (
-        <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
           <SyntaxHighlighter
             language={activeSection?.language === 'python' ? 'python' : activeSection?.language === 'json' ? 'json' : 'text'}
             style={syntaxTheme}
             customStyle={{
-              margin: 0,
-              padding: 0,
-              background: 'transparent',
-              fontSize: '13px',
+              margin: 0, padding: 0, background: 'transparent', fontSize: '13px',
               fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-              lineHeight: 1.55,
-              pointerEvents: 'none',
+              lineHeight: 1.55, pointerEvents: 'none',
             }}
             wrapLines
             wrapLongLines
@@ -288,24 +178,14 @@ export default function CodePanel() {
             onChange={(e) => setEditedContent(e.target.value)}
             spellCheck={false}
             style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: '100%',
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              resize: 'none',
-              color: 'transparent',
-              caretColor: 'var(--text)',
+              position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+              background: 'transparent', border: 'none', outline: 'none', resize: 'none',
+              color: 'transparent', caretColor: 'var(--text)',
               fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-              fontSize: '13px',
-              lineHeight: 1.55,
-              overflow: 'hidden',
+              fontSize: '13px', lineHeight: 1.55, overflow: 'hidden',
             }}
           />
-        </Box>
+        </div>
       );
     }
 
@@ -315,177 +195,132 @@ export default function CodePanel() {
 
     if (lang === 'markdown') {
       return (
-        <Box sx={markdownSx}>
+        <div className="cp-markdown">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{displayContent}</ReactMarkdown>
-        </Box>
+          <style>{`
+            .cp-markdown { color: var(--text); font-size: 13px; line-height: 1.6; }
+            .cp-markdown p { margin: 0 0 1em; }
+            .cp-markdown p:last-child { margin-bottom: 0; }
+            .cp-markdown pre { background: var(--code-bg); padding: 12px; border-radius: 4px; overflow: auto; font-size: 12px; border: 1px solid var(--tool-border); margin: 1em 0; }
+            .cp-markdown code { background: var(--hover-bg); padding: 0.1em 0.4em; border-radius: 4px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; }
+            .cp-markdown pre code { background: transparent; padding: 0; }
+            .cp-markdown a { color: var(--accent-yellow); text-decoration: none; }
+            .cp-markdown a:hover { text-decoration: underline; }
+            .cp-markdown ul, .cp-markdown ol { padding-left: 1.5rem; margin: 0.75em 0; }
+            .cp-markdown li { margin-bottom: 0.4em; }
+            .cp-markdown table { border-collapse: collapse; width: 100%; margin: 1.5em 0; font-size: 12px; }
+            .cp-markdown th { border-bottom: 2px solid var(--border-hover); text-align: left; padding: 0.5rem; font-weight: 600; }
+            .cp-markdown td { border-bottom: 1px solid var(--tool-border); padding: 0.5rem; }
+            .cp-markdown h1, .cp-markdown h2, .cp-markdown h3, .cp-markdown h4 { margin: 2em 0 0.75em; font-weight: 600; }
+            .cp-markdown blockquote { border-left: 3px solid var(--accent-yellow); padding-left: 1rem; margin: 1em 0; color: var(--muted-text); }
+          `}</style>
+        </div>
       );
     }
 
     return (
-      <Box
-        component="pre"
-        sx={{ m: 0, fontFamily: 'inherit', color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}
-      >
+      <pre style={{ margin: 0, fontFamily: 'inherit', color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
         <code>{displayContent}</code>
-      </Box>
+      </pre>
     );
   };
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: 'var(--panel)' }}>
-      {/* ── Header ─────────────────────────────────────────────── */}
-      <Box
-        sx={{
-          height: 60,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          px: 2,
-          borderBottom: '1px solid var(--border)',
-          flexShrink: 0,
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--panel)' }}>
+      {/* Header */}
+      <div style={{
+        height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '0 16px', borderBottom: '1px solid var(--border)', flexShrink: 0,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
           {panelData ? (
             <>
-              <Typography
-                variant="caption"
-                sx={{
-                  fontWeight: 600,
-                  color: 'var(--muted-text)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  fontSize: '0.7rem',
-                  flexShrink: 0,
-                }}
-              >
+              <span style={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.7rem', flexShrink: 0 }}>
                 {panelData.title}
-              </Typography>
+              </span>
               {hasBothViews && (
-                <Box sx={{ display: 'flex', gap: 0.5, ml: 1 }}>
-                  <ViewToggle
-                    view="script"
-                    icon={<CodeIcon sx={{ fontSize: 14 }} />}
-                    label="Script"
-                    isActive={panelView === 'script'}
-                    onClick={setPanelView}
-                  />
-                  <ViewToggle
-                    view="output"
-                    icon={<ArticleIcon sx={{ fontSize: 14 }} />}
-                    label="Result"
-                    isActive={panelView === 'output'}
-                    onClick={setPanelView}
-                  />
-                </Box>
+                <div style={{ display: 'flex', gap: 4, marginLeft: 8 }}>
+                  <ViewToggle view="script" icon={<Code size={14} />} label="Script" isActive={panelView === 'script'} onClick={setPanelView} />
+                  <ViewToggle view="output" icon={<FileText size={14} />} label="Result" isActive={panelView === 'output'} onClick={setPanelView} />
+                </div>
               )}
             </>
           ) : (
-            <Typography
-              variant="caption"
-              sx={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
-            >
+            <span style={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.7rem' }}>
               Code Panel
-            </Typography>
+            </span>
           )}
-        </Box>
+        </div>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {activeSection?.content && (
-            <Tooltip title={copied ? 'Copied!' : 'Copy'} placement="top">
-              <IconButton
-                size="small"
+            <Tooltip title={copied ? 'Copied!' : 'Copy'} side="top">
+              <button
                 onClick={handleCopy}
-                sx={{
-                  color: copied ? 'var(--accent-green)' : 'var(--muted-text)',
-                  '&:hover': { color: 'var(--accent-yellow)', bgcolor: 'var(--hover-bg)' },
-                }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, borderRadius: 4, color: copied ? 'var(--accent-green)' : 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
               >
-                {copied ? <CheckIcon sx={{ fontSize: 18 }} /> : <ContentCopyIcon sx={{ fontSize: 18 }} />}
-              </IconButton>
+                {copied ? <Check size={18} /> : <Copy size={18} />}
+              </button>
             </Tooltip>
           )}
           {isEditableScript && !isEditing && (
-            <Button
-              size="small"
-              startIcon={<EditIcon sx={{ fontSize: 14 }} />}
+            <button
               onClick={handleStartEdit}
-              sx={{
-                textTransform: 'none',
-                color: 'var(--muted-text)',
-                fontSize: '0.75rem',
-                py: 0.5,
-                '&:hover': { color: 'var(--accent-yellow)', bgcolor: 'var(--hover-bg)' },
-              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-text)', fontSize: '0.75rem', padding: '4px 8px', borderRadius: 4 }}
             >
+              <PencilSimple size={14} />
               Edit
-            </Button>
+            </button>
           )}
           {isEditing && (
             <>
-              <Button
-                size="small"
-                startIcon={<UndoIcon sx={{ fontSize: 14 }} />}
+              <button
                 onClick={handleCancelEdit}
-                sx={{
-                  textTransform: 'none',
-                  color: 'var(--muted-text)',
-                  fontSize: '0.75rem',
-                  py: 0.5,
-                  '&:hover': { color: 'var(--accent-red)', bgcolor: 'var(--hover-bg)' },
-                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-text)', fontSize: '0.75rem', padding: '4px 8px', borderRadius: 4 }}
               >
+                <ArrowCounterClockwise size={14} />
                 Cancel
-              </Button>
-              <Button
-                size="small"
-                variant="contained"
+              </button>
+              <button
                 onClick={handleSaveEdit}
                 disabled={!hasUnsavedChanges}
-                sx={{
-                  textTransform: 'none',
-                  fontSize: '0.75rem',
-                  py: 0.5,
-                  bgcolor: hasUnsavedChanges ? 'var(--accent-yellow)' : 'var(--hover-bg)',
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 4,
+                  border: 'none', cursor: hasUnsavedChanges ? 'pointer' : 'default',
+                  fontSize: '0.75rem', padding: '4px 12px', borderRadius: 4,
+                  backgroundColor: hasUnsavedChanges ? 'var(--accent-yellow)' : 'var(--hover-bg)',
                   color: hasUnsavedChanges ? '#000' : 'var(--muted-text)',
-                  '&:hover': {
-                    bgcolor: hasUnsavedChanges ? 'var(--accent-yellow)' : 'var(--hover-bg)',
-                    opacity: 0.9,
-                  },
-                  '&.Mui-disabled': {
-                    bgcolor: 'var(--hover-bg)',
-                    color: 'var(--muted-text)',
-                    opacity: 0.5,
-                  },
+                  opacity: hasUnsavedChanges ? 1 : 0.5,
                 }}
               >
                 Save
-              </Button>
+              </button>
             </>
           )}
-          <IconButton size="small" onClick={() => setRightPanelOpen(false)} sx={{ color: 'var(--muted-text)' }}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      </Box>
+          <button
+            onClick={() => setRightPanelOpen(false)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, borderRadius: 4, color: 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
 
-      {/* ── Main content area ─────────────────────────────────── */}
-      <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      {/* Main content */}
+      <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {!panelData ? (
-          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-            <Typography variant="body2" color="text.secondary" sx={{ opacity: 0.5 }}>
-              NO DATA LOADED
-            </Typography>
-          </Box>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32, opacity: 0.5 }}>
+            <span style={{ fontSize: '0.875rem', color: 'var(--muted-text)' }}>NO DATA LOADED</span>
+          </div>
         ) : (
-          <Box sx={{ flex: 1, overflow: 'hidden', p: 2 }}>
-            <Box
+          <div style={{ flex: 1, overflow: 'hidden', padding: 16 }}>
+            <div
               ref={scrollRef}
               className="code-panel"
-              sx={{
-                bgcolor: 'var(--code-panel-bg)',
+              style={{
+                backgroundColor: 'var(--code-panel-bg)',
                 borderRadius: 'var(--radius-md)',
-                p: '18px',
+                padding: 18,
                 border: '1px solid var(--border)',
                 fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
                 fontSize: '13px',
@@ -494,91 +329,59 @@ export default function CodePanel() {
                 overflow: 'auto',
               }}
             >
-              {/* Input / Output toggle */}
               {panelData?.input && panelView === 'output' && (
-                <Box sx={{ display: 'flex', gap: 0.5, mb: 1.5 }}>
+                <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
                   {['input', 'output'].map((tab) => (
-                    <Typography
+                    <span
                       key={tab}
                       onClick={() => setShowInput(tab === 'input')}
-                      variant="caption"
-                      sx={{
-                        fontSize: '0.65rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        cursor: 'pointer',
-                        px: 1,
-                        py: 0.25,
-                        borderRadius: 0.5,
+                      style={{
+                        fontSize: '0.65rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
+                        cursor: 'pointer', padding: '2px 8px', borderRadius: 4,
                         color: (tab === 'input') === showInput ? 'var(--text)' : 'var(--muted-text)',
-                        bgcolor: (tab === 'input') === showInput ? 'var(--hover-bg)' : 'transparent',
+                        backgroundColor: (tab === 'input') === showInput ? 'var(--hover-bg)' : 'transparent',
                         transition: 'all 0.12s ease',
-                        '&:hover': { color: 'var(--text)' },
                       }}
                     >
                       {tab}
-                    </Typography>
+                    </span>
                   ))}
-                </Box>
+                </div>
               )}
               {renderContent()}
-            </Box>
-          </Box>
+            </div>
+          </div>
         )}
-      </Box>
+      </div>
 
-      {/* ── Plan display (bottom) ─────────────────────────────── */}
+      {/* Plan display */}
       {plan && plan.length > 0 && (
-        <Box
-          sx={{
-            borderTop: '1px solid var(--border)',
-            bgcolor: 'var(--plan-bg)',
-            maxHeight: '30%',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          <Box
-            sx={{
-              p: 1.5,
-              borderBottom: '1px solid var(--border)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-            }}
-          >
-            <Typography
-              variant="caption"
-              sx={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
-            >
+        <div style={{ borderTop: '1px solid var(--border)', backgroundColor: 'var(--plan-bg)', maxHeight: '30%', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.7rem' }}>
               CURRENT PLAN
-            </Typography>
-          </Box>
-
-          <Stack spacing={1} sx={{ p: 2, overflow: 'auto' }}>
+            </span>
+          </div>
+          <div style={{ padding: 16, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {plan.map((item) => (
-              <Stack key={item.id} direction="row" alignItems="flex-start" spacing={1.5}>
-                <Box sx={{ mt: 0.2 }}>
+              <div key={item.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                <div style={{ marginTop: 2 }}>
                   <PlanStatusIcon status={item.status} />
-                </Box>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontSize: '13px',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
-                    color: item.status === 'completed' ? 'var(--muted-text)' : 'var(--text)',
-                    textDecoration: item.status === 'completed' ? 'line-through' : 'none',
-                    opacity: item.status === 'pending' ? 0.7 : 1,
-                  }}
-                >
+                </div>
+                <span style={{
+                  fontSize: '13px',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace',
+                  color: item.status === 'completed' ? 'var(--muted-text)' : 'var(--text)',
+                  textDecoration: item.status === 'completed' ? 'line-through' : 'none',
+                  opacity: item.status === 'pending' ? 0.7 : 1,
+                }}>
                   {item.content}
-                </Typography>
-              </Stack>
+                </span>
+              </div>
             ))}
-          </Stack>
-        </Box>
+          </div>
+        </div>
       )}
-    </Box>
+    </div>
   );
 }

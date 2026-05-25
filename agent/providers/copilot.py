@@ -1,4 +1,4 @@
-"""GitHub Copilot provider for ml-intern.
+"""GitHub Copilot provider for cast.
 
 Copilot is exposed to LiteLLM as a custom OpenAI-compatible endpoint:
 
@@ -7,7 +7,7 @@ Copilot is exposed to LiteLLM as a custom OpenAI-compatible endpoint:
     + a handful of mandatory editor-identification headers.
 
 Authentication is a single device-code OAuth against github.com (run once
-via ``ml-intern copilot login``). The user opens a URL, types a short code,
+via ``cast copilot login``). The user opens a URL, types a short code,
 and we receive a long-lived ``oauth_token`` which is used directly as the
 Bearer for every chat request.
 
@@ -18,7 +18,7 @@ Why no session-token exchange?
     accepts the OAuth token directly — this is the same path opencode and
     other modern integrations take.
 
-Credentials live at ``~/.cache/ml-intern/copilot.json`` so the CLI and the
+Credentials live at ``~/.cache/cast/copilot.json`` so the CLI and the
 backend share them. Callers obtain a ready-to-use bearer via
 :func:`get_oauth_token`.
 """
@@ -58,13 +58,13 @@ EDITOR_HEADERS = {
 def _cache_path() -> Path:
     """Resolve the on-disk credentials cache path.
 
-    Honours ``ML_INTERN_COPILOT_CACHE`` for tests / non-standard layouts.
+    Honours ``CAST_COPILOT_CACHE`` for tests / non-standard layouts.
     """
-    override = os.environ.get("ML_INTERN_COPILOT_CACHE")
+    override = os.environ.get("CAST_COPILOT_CACHE")
     if override:
         return Path(override).expanduser()
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "ml-intern" / "copilot.json"
+    return base / "cast" / "copilot.json"
 
 
 @dataclass
@@ -202,7 +202,7 @@ def get_oauth_token() -> str:
     creds = load_credentials()
     if creds is None or not creds.oauth_token:
         raise RuntimeError(
-            "Not logged in to GitHub Copilot. Run `ml-intern copilot login`."
+            "Not logged in to GitHub Copilot. Run `cast copilot login`."
         )
     return creds.oauth_token
 

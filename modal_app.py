@@ -1,4 +1,4 @@
-"""Modal deployment of the ml-intern FastAPI backend.
+"""Modal deployment of the cast FastAPI backend.
 
 Wraps ``backend/main.py:app`` in a ``@modal.asgi_app`` so the entire
 agent UI + API can be deployed with::
@@ -23,9 +23,9 @@ Design notes
   ../static && cp -r dist ../static`` before running ``modal deploy``.
 
 * All runtime secrets (HF / Anthropic / OAuth) come from a single
-  ``modal.Secret`` named ``ml-intern-secrets``. Create it with::
+  ``modal.Secret`` named ``cast-secrets``. Create it with::
 
-      modal secret create ml-intern-secrets \\
+      modal secret create cast-secrets \\
           ANTHROPIC_API_KEY=... HF_TOKEN=... \\
           OAUTH_CLIENT_ID=... OAUTH_CLIENT_SECRET=... \\
           OPENID_PROVIDER_URL=https://huggingface.co \\
@@ -68,9 +68,9 @@ image = (
 if STATIC_DIR.exists():
     image = image.add_local_dir(STATIC_DIR, "/root/static")
 
-app = modal.App("ml-intern")
+app = modal.App("cast")
 
-secrets = [modal.Secret.from_name("ml-intern-secrets")]
+secrets = [modal.Secret.from_name("cast-secrets")]
 
 
 @app.function(

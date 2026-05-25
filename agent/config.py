@@ -18,13 +18,23 @@ from pydantic import BaseModel
 MCPServerConfig = Union[StdioMCPServer, RemoteMCPServer]
 
 
+class SubAgentSettings(BaseModel):
+    """Per-sub-agent configuration."""
+
+    enabled: bool = True
+    model_override: str | None = None
+    context_warn: int = 170_000
+    context_max: int = 190_000
+    max_iterations: int = 60
+
+
 class Config(BaseModel):
     """Configuration manager"""
 
     model_name: str
     mcpServers: dict[str, MCPServerConfig] = {}
     save_sessions: bool = True
-    session_dataset_repo: str = "akseljoonas/hf-agent-sessions"
+    session_dataset_repo: str = "cast/sessions"
     auto_save_interval: int = 3  # Save every N user turns (0 = disabled)
     yolo_mode: bool = False  # Auto-approve all tool calls without confirmation
     max_iterations: int = 300  # Max LLM calls per agent turn (-1 = unlimited)
@@ -38,6 +48,9 @@ class Config(BaseModel):
     # "modal", the agent's sandbox and jobs tools are backed by modal.com
     # infrastructure (see modal_app.py and agent/tools/modal_*.py).
     compute_backend: str = "modal"
+
+    # Sub-agent settings (research, web_research, data_agent)
+    sub_agents: dict[str, SubAgentSettings] = {}
 
 
 def substitute_env_vars(obj: Any) -> Any:

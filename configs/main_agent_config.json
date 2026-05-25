@@ -1,7 +1,7 @@
 {
   "model_name": "copilot/claude-opus-4.7",
   "save_sessions": true,
-  "session_dataset_repo": "akseljoonas/hf-agent-sessions",
+  "session_dataset_repo": "cast/sessions",
   "yolo_mode": false,
   "confirm_cpu_jobs": true,
   "auto_file_upload": true,
@@ -10,6 +10,18 @@
     "hf-mcp-server": {
       "transport": "http",
       "url": "https://huggingface.co/mcp?login"
+    },
+    "exa": {
+      "command": "npx",
+      "args": ["-y", "exa-mcp-server"],
+      "env": {
+        "EXA_API_KEY": "${EXA_API_KEY}"
+      }
     }
+  },
+  "sub_agents": {
+    "research": {"enabled": true},
+    "web_research": {"enabled": true},
+    "data_agent": {"enabled": true}
   }
 }

@@ -140,8 +140,11 @@ class ContextManager:
             )
             static_prompt += local_context
 
+        from agent.agents.prompts.orchestrator import ORCHESTRATOR_PROMPT_ADDITION
+
         return (
-            f"{static_prompt}\n\n"
+            f"{static_prompt}"
+            f"{ORCHESTRATOR_PROMPT_ADDITION}\n\n"
             f"[Session context: Date={current_date}, Time={current_time}, "
             f"Timezone={current_timezone}, User={hf_user_info}, "
             f"Tools={len(tool_specs)}]"
@@ -313,7 +316,7 @@ class ContextManager:
         # model strings get rewritten + auth'd correctly. Without this,
         # auto-compaction with a non-default provider blows up with
         # "LLM Provider NOT provided" from LiteLLM.
-        from agent.core.agent_loop import _resolve_hf_router_params
+        from agent.backends.litellm_backend import _resolve_hf_router_params
 
         llm_params = _resolve_hf_router_params(model_name, hf_token)
         response = await acompletion(

@@ -118,7 +118,7 @@ class ModalSandbox:
             extra_apt=["vim", "nano", "jq", "htop", "procps", "tmux"],
         )
 
-        app = modal.App.lookup("ml-intern-sandbox", create_if_missing=True)
+        app = modal.App.lookup("cast-sandbox", create_if_missing=True)
 
         sb_kwargs: dict[str, Any] = {
             "image": image,

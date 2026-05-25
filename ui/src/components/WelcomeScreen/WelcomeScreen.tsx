@@ -1,16 +1,5 @@
 import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import {
-  Box,
-  Typography,
-  Button,
-  CircularProgress,
-  Alert,
-} from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import GroupAddIcon from '@mui/icons-material/GroupAdd';
-import LoginIcon from '@mui/icons-material/Login';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { CheckCircle, ArrowSquareOut, UsersThree, SignIn, ArrowRight } from 'phosphor-react';
 import { useSessionStore } from '@/store/sessionStore';
 import { useAgentStore } from '@/store/agentStore';
 import { apiFetch } from '@/utils/api';
@@ -37,124 +26,71 @@ interface SetupStepProps {
 }
 
 function SetupStep({
-  stepNumber,
-  title,
-  description,
-  status,
-  lockedReason,
-  actionLabel,
-  onAction,
-  actionIcon,
-  actionHref,
-  loading = false,
+  stepNumber, title, description, status, lockedReason,
+  actionLabel, onAction, actionIcon, actionHref, loading = false,
 }: SetupStepProps) {
-  const btnSx = {
-    px: 2.5,
-    py: 0.75,
-    fontSize: '0.82rem',
-    fontWeight: 600,
-    borderRadius: '8px',
-    whiteSpace: 'nowrap' as const,
-    textDecoration: 'none',
-    ...(status === 'active'
-      ? {
-          bgcolor: ACCENT,
-          color: '#fff',
-          '&:hover': { bgcolor: '#0F766E' },
-        }
-      : {
-          bgcolor: 'var(--hover-bg)',
-          color: 'var(--muted-text)',
-          '&.Mui-disabled': { bgcolor: 'var(--hover-bg)', color: 'var(--muted-text)' },
-        }),
+  const isActive = status === 'active';
+  const isLocked = status === 'locked';
+  const isCompleted = status === 'completed';
+
+  const btnStyle: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', gap: 6,
+    padding: '6px 20px', fontSize: '0.82rem', fontWeight: 600,
+    borderRadius: 8, whiteSpace: 'nowrap', textDecoration: 'none', border: 'none',
+    cursor: (isActive && !loading) ? 'pointer' : 'default',
+    backgroundColor: isActive ? ACCENT : 'var(--hover-bg)',
+    color: isActive ? '#fff' : 'var(--muted-text)',
+    opacity: isLocked ? 0.6 : 1,
   };
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        px: 2.5,
-        py: 2,
-        opacity: status === 'locked' ? 0.45 : 1,
-        transition: 'opacity 0.2s',
-      }}
-    >
-      {status === 'completed' ? (
-        <CheckCircleIcon sx={{ fontSize: 24, color: 'var(--accent-green)', flexShrink: 0 }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 20px', opacity: isLocked ? 0.45 : 1, transition: 'opacity 0.2s' }}>
+      {isCompleted ? (
+        <CheckCircle size={24} weight="fill" style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
       ) : (
-        <Box
-          sx={{
-            width: 24,
-            height: 24,
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            flexShrink: 0,
-            ...(status === 'active'
-              ? { bgcolor: ACCENT, color: '#fff' }
-              : { bgcolor: 'transparent', border: '1.5px solid var(--border)', color: 'var(--muted-text)' }),
-          }}
-        >
+        <div style={{
+          width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '0.72rem', fontWeight: 700, flexShrink: 0,
+          backgroundColor: isActive ? ACCENT : 'transparent',
+          border: isActive ? 'none' : '1.5px solid var(--border)',
+          color: isActive ? '#fff' : 'var(--muted-text)',
+        }}>
           {stepNumber}
-        </Box>
+        </div>
       )}
 
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography
-          variant="subtitle2"
-          sx={{
-            fontWeight: 600,
-            fontSize: '0.88rem',
-            color: status === 'completed' ? 'var(--muted-text)' : 'var(--text)',
-            ...(status === 'completed' && { textDecoration: 'line-through', textDecorationColor: 'var(--muted-text)' }),
-          }}
-        >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{
+          fontWeight: 600, fontSize: '0.88rem',
+          color: isCompleted ? 'var(--muted-text)' : 'var(--text)',
+          textDecoration: isCompleted ? 'line-through' : 'none',
+          textDecorationColor: 'var(--muted-text)',
+        }}>
           {title}
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'var(--muted-text)', fontSize: '0.78rem', mt: 0.25, lineHeight: 1.5 }}>
-          {status === 'locked' && lockedReason ? lockedReason : description}
-        </Typography>
-      </Box>
+        </div>
+        <div style={{ color: 'var(--muted-text)', fontSize: '0.78rem', marginTop: 2, lineHeight: 1.5 }}>
+          {isLocked && lockedReason ? lockedReason : description}
+        </div>
+      </div>
 
-      {status === 'completed' ? (
-        <Typography variant="caption" sx={{ color: 'var(--accent-green)', fontWeight: 600, fontSize: '0.72rem' }}>
-          Done
-        </Typography>
+      {isCompleted ? (
+        <span style={{ color: 'var(--accent-green)', fontWeight: 600, fontSize: '0.72rem' }}>Done</span>
       ) : actionLabel ? (
         actionHref ? (
-          <Button
-            variant="contained"
-            size="small"
-            component="a"
-            href={actionHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            disabled={status === 'locked'}
-            startIcon={actionIcon}
-            sx={btnSx}
-            onClick={onAction}
-          >
+          <a href={actionHref} target="_blank" rel="noopener noreferrer" style={btnStyle} onClick={onAction}>
+            {actionIcon}
             {actionLabel}
-          </Button>
+          </a>
         ) : (
-          <Button
-            variant="contained"
-            size="small"
-            disabled={status === 'locked' || loading}
-            startIcon={loading ? <CircularProgress size={14} color="inherit" /> : actionIcon}
-            onClick={onAction}
-            sx={btnSx}
-          >
+          <button style={btnStyle} onClick={onAction} disabled={isLocked || loading}>
+            {loading
+              ? <span style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+              : actionIcon}
             {loading ? 'Starting...' : actionLabel}
-          </Button>
+          </button>
         )
       ) : null}
-    </Box>
+    </div>
   );
 }
 
@@ -186,7 +122,6 @@ export default function WelcomeScreen() {
   }, [inIframe]);
 
   const isOrgMember = inIframe ? iframeOrgJoined : !!user?.orgMember;
-
   const popupRef = useOrgMembership(isAuthenticated && !isDevUser && !inIframe && !isOrgMember);
 
   const handleJoinOrg = useCallback(() => {
@@ -207,7 +142,6 @@ export default function WelcomeScreen() {
     if (isCreating) return;
     setIsCreating(true);
     setError(null);
-
     try {
       const response = await apiFetch('/api/session', { method: 'POST' });
       if (response.status === 503) {
@@ -215,23 +149,14 @@ export default function WelcomeScreen() {
         setError(data.detail || 'Server is at capacity. Please try again later.');
         return;
       }
-      if (response.status === 401) {
-        triggerLogin();
-        return;
-      }
-      if (!response.ok) {
-        setError('Failed to create session. Please try again.');
-        return;
-      }
+      if (response.status === 401) { triggerLogin(); return; }
+      if (!response.ok) { setError('Failed to create session. Please try again.'); return; }
       const data = await response.json();
       createSession(data.session_id);
       setPlan([]);
       clearPanel();
-    } catch {
-      // Redirect may throw — ignore
-    } finally {
-      setIsCreating(false);
-    }
+    } catch { /* Redirect may throw — ignore */ }
+    finally { setIsCreating(false); }
   }, [isCreating, createSession, setPlan, clearPanel]);
 
   const signInStatus: StepStatus = isAuthenticated ? 'completed' : 'active';
@@ -242,222 +167,105 @@ export default function WelcomeScreen() {
     typeof window !== 'undefined'
       ? window.location.hostname.includes('.hf.space')
         ? window.location.origin
-        : 'https://smolagents-ml-intern.hf.space'
+        : 'https://cast.hf.space'
       : '';
 
   return (
-    <Box
-      sx={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: 'var(--bg)',
-        py: 6,
-        px: 2,
-      }}
-    >
+    <div style={{
+      width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center',
+      backgroundColor: 'var(--bg)', padding: '48px 16px',
+    }}>
       {/* Brand mark */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-        <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: ACCENT }} />
-        <Typography
-          sx={{
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            color: 'var(--muted-text)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.12em',
-          }}
-        >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24 }}>
+        <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: ACCENT }} />
+        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
           cast
-        </Typography>
-      </Box>
+        </span>
+      </div>
 
       {/* Headline */}
-      <Typography
-        variant="h3"
-        sx={{
-          fontWeight: 700,
-          color: 'var(--text)',
-          mb: 1.5,
-          letterSpacing: '-0.03em',
-          fontSize: { xs: '1.8rem', sm: '2.2rem', md: '2.6rem' },
-          textAlign: 'center',
-          lineHeight: 1.15,
-        }}
-      >
+      <h1 style={{
+        fontWeight: 700, color: 'var(--text)',
+        letterSpacing: '-0.03em', fontSize: 'clamp(1.8rem, 5vw, 2.6rem)',
+        textAlign: 'center', lineHeight: 1.15, margin: '0 0 12px',
+      }}>
         Your ML research assistant
-      </Typography>
+      </h1>
 
       {/* Subtitle */}
-      <Typography
-        variant="body1"
-        sx={{
-          color: 'var(--muted-text)',
-          maxWidth: 460,
-          mb: 1.5,
-          lineHeight: 1.7,
-          fontSize: '0.92rem',
-          textAlign: 'center',
-        }}
-      >
+      <p style={{
+        color: 'var(--muted-text)', maxWidth: 460,
+        lineHeight: 1.7, fontSize: '0.92rem', textAlign: 'center', margin: '0 0 12px',
+      }}>
         Reads papers, finds datasets, writes training scripts, and runs GPU jobs.
         Give it instructions — get a trained model back.
-      </Typography>
+      </p>
 
       {/* Capability tags */}
-      <Box sx={{ display: 'flex', gap: 1, mb: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 32, flexWrap: 'wrap', justifyContent: 'center' }}>
         {['Papers', 'Datasets', 'Training', 'Evaluation'].map((tag) => (
-          <Box
-            key={tag}
-            sx={{
-              px: 1.5,
-              py: 0.4,
-              borderRadius: '6px',
-              bgcolor: 'var(--accent-weak)',
-              color: 'var(--accent)',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              letterSpacing: '0.02em',
-            }}
-          >
+          <span key={tag} style={{
+            padding: '3px 12px', borderRadius: 6,
+            backgroundColor: 'var(--accent-weak)', color: 'var(--accent)',
+            fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.02em',
+          }}>
             {tag}
-          </Box>
+          </span>
         ))}
-      </Box>
+      </div>
 
       {/* Setup card */}
-      <Box
-        sx={{
-          width: '100%',
-          maxWidth: 500,
-          bgcolor: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: '12px',
-          overflow: 'hidden',
-          boxShadow: 'var(--shadow-1)',
-        }}
-      >
-        <Box sx={{ px: 2.5, py: 1.5, borderBottom: '1px solid var(--border)' }}>
-          <Typography
-            sx={{
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              color: 'var(--muted-text)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-            }}
-          >
+      <div style={{
+        width: '100%', maxWidth: 500,
+        backgroundColor: 'var(--surface)', border: '1px solid var(--border)',
+        borderRadius: 12, overflow: 'hidden', boxShadow: 'var(--shadow-1)',
+      }}>
+        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
             Get started
-          </Typography>
-        </Box>
+          </span>
+        </div>
 
         {isDevUser ? (
-          <SetupStep
-            stepNumber={1}
-            title="Launch Session"
-            description="Start an AI agent session for ML engineering."
-            status="active"
-            actionLabel="Start"
-            actionIcon={<ArrowForwardIcon sx={{ fontSize: 16 }} />}
-            onAction={handleStartSession}
-            loading={isCreating}
-          />
+          <SetupStep stepNumber={1} title="Launch Session" description="Start an AI agent session for ML engineering." status="active" actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
         ) : inIframe ? (
           <>
-            <SetupStep
-              stepNumber={1}
-              title="Join ML Agent Explorers"
-              description="Get access to GPUs, APIs, and Hub resources."
-              status={isOrgMember ? 'completed' : 'active'}
-              actionLabel="Join"
-              actionIcon={<GroupAddIcon sx={{ fontSize: 16 }} />}
-              onAction={handleJoinOrg}
-            />
-            <Box sx={{ borderTop: '1px solid var(--border)' }} />
-            <SetupStep
-              stepNumber={2}
-              title="Open cast"
-              description="Open the agent in a full browser tab."
-              status={isOrgMember ? 'active' : 'locked'}
-              lockedReason="Join the organization first."
-              actionLabel="Open"
-              actionIcon={<OpenInNewIcon sx={{ fontSize: 16 }} />}
-              actionHref={spaceHost}
-            />
+            <SetupStep stepNumber={1} title="Join ML Agent Explorers" description="Get access to GPUs, APIs, and Hub resources." status={isOrgMember ? 'completed' : 'active'} actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
+            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <SetupStep stepNumber={2} title="Open cast" description="Open the agent in a full browser tab." status={isOrgMember ? 'active' : 'locked'} lockedReason="Join the organization first." actionLabel="Open" actionIcon={<ArrowSquareOut size={16} />} actionHref={spaceHost} />
           </>
         ) : (
           <>
-            <SetupStep
-              stepNumber={1}
-              title="Sign in with Hugging Face"
-              description="Authenticate to access GPU resources and model APIs."
-              status={signInStatus}
-              actionLabel="Sign in"
-              actionIcon={<LoginIcon sx={{ fontSize: 16 }} />}
-              onAction={() => triggerLogin()}
-            />
-            <Box sx={{ borderTop: '1px solid var(--border)' }} />
-            <SetupStep
-              stepNumber={2}
-              title="Join ML Agent Explorers"
-              description="Get access to GPUs, inference APIs, and Hub resources."
-              status={joinOrgStatus}
-              lockedReason="Sign in first to continue."
-              actionLabel="Join"
-              actionIcon={<GroupAddIcon sx={{ fontSize: 16 }} />}
-              onAction={handleJoinOrg}
-            />
-            <Box sx={{ borderTop: '1px solid var(--border)' }} />
-            <SetupStep
-              stepNumber={3}
-              title="Launch Session"
-              description="Start an AI agent session for ML engineering."
-              status={startStatus}
-              lockedReason="Complete the steps above first."
-              actionLabel="Start"
-              actionIcon={<ArrowForwardIcon sx={{ fontSize: 16 }} />}
-              onAction={handleStartSession}
-              loading={isCreating}
-            />
+            <SetupStep stepNumber={1} title="Sign in with Hugging Face" description="Authenticate to access GPU resources and model APIs." status={signInStatus} actionLabel="Sign in" actionIcon={<SignIn size={16} />} onAction={() => triggerLogin()} />
+            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <SetupStep stepNumber={2} title="Join ML Agent Explorers" description="Get access to GPUs, inference APIs, and Hub resources." status={joinOrgStatus} lockedReason="Sign in first to continue." actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
+            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <SetupStep stepNumber={3} title="Launch Session" description="Start an AI agent session for ML engineering." status={startStatus} lockedReason="Complete the steps above first." actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
           </>
         )}
-      </Box>
+      </div>
 
       {isAuthenticated && !isOrgMember && !isDevUser && !inIframe && (
-        <Typography
-          variant="caption"
-          sx={{ mt: 2, color: 'var(--muted-text)', fontSize: '0.72rem', textAlign: 'center' }}
-        >
+        <span style={{ marginTop: 16, color: 'var(--muted-text)', fontSize: '0.72rem', textAlign: 'center' }}>
           This page updates automatically when you join the organization.
-        </Typography>
+        </span>
       )}
 
       {error && (
-        <Alert
-          severity="warning"
-          variant="outlined"
-          onClose={() => setError(null)}
-          sx={{
-            mt: 3,
-            maxWidth: 400,
-            fontSize: '0.8rem',
-            borderColor: 'var(--accent)',
-            color: 'var(--text)',
-          }}
-        >
-          {error}
-        </Alert>
+        <div style={{
+          marginTop: 24, maxWidth: 400, padding: '10px 16px', borderRadius: 8,
+          border: '1px solid var(--accent)', backgroundColor: 'var(--accent-weak)',
+          fontSize: '0.8rem', color: 'var(--text)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+        }}>
+          <span>{error}</span>
+          <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-text)', padding: 0, marginLeft: 12, fontSize: 16, lineHeight: 1 }}>×</button>
+        </div>
       )}
 
-      <Typography
-        variant="caption"
-        sx={{ mt: 4, color: 'var(--muted-text)', opacity: 0.4, fontSize: '0.68rem' }}
-      >
+      <span style={{ marginTop: 32, color: 'var(--muted-text)', opacity: 0.4, fontSize: '0.68rem' }}>
         Conversations are stored locally in your browser.
-      </Typography>
-    </Box>
+      </span>
+    </div>
   );
 }

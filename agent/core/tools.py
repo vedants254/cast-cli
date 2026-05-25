@@ -48,7 +48,6 @@ from agent.tools.hf_repo_git_tool import (
 from agent.tools.jobs_tool import HF_JOBS_TOOL_SPEC, hf_jobs_handler
 from agent.tools.papers_tool import HF_PAPERS_TOOL_SPEC, hf_papers_handler
 from agent.tools.plan_tool import PLAN_TOOL_SPEC, plan_tool_handler
-from agent.tools.research_tool import RESEARCH_TOOL_SPEC, research_handler
 from agent.tools.sandbox_tool import get_sandbox_tools
 
 # NOTE: Private HF repo tool disabled - replaced by hf_repo_files and hf_repo_git
@@ -305,13 +304,6 @@ def create_builtin_tools(
     """
     # in order of importance
     tools = [
-        # Research sub-agent (delegates to read-only tools in independent context)
-        ToolSpec(
-            name=RESEARCH_TOOL_SPEC["name"],
-            description=RESEARCH_TOOL_SPEC["description"],
-            parameters=RESEARCH_TOOL_SPEC["parameters"],
-            handler=research_handler,
-        ),
         # Documentation search tools
         ToolSpec(
             name=EXPLORE_HF_DOCS_TOOL_SPEC["name"],
@@ -387,6 +379,15 @@ def create_builtin_tools(
     from agent.tools.compute_backend import get_compute_tools
 
     tools = get_compute_tools(compute_backend, local_mode=local_mode) + tools
+
+    # Sub-agent tools (research, web_research, data_agent) — registered via
+    # the agent registry. Importing the agent modules triggers registration.
+    import agent.agents.data_agent  # noqa: F401
+    import agent.agents.research_agent  # noqa: F401
+    import agent.agents.web_research_agent  # noqa: F401
+    from agent.agents.registry import SubAgentRegistry
+
+    tools.extend(SubAgentRegistry.get_tool_specs())
 
     tool_names = ", ".join([t.name for t in tools])
     logger.info(f"Loaded {len(tools)} built-in tools: {tool_names}")

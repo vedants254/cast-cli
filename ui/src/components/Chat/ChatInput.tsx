@@ -1,47 +1,25 @@
 import { useState, useCallback, useEffect, useRef, KeyboardEvent } from 'react';
-import { Box, TextField, IconButton, CircularProgress, Typography, Menu, MenuItem, ListItemIcon, ListItemText, Chip } from '@mui/material';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import StopIcon from '@mui/icons-material/Stop';
+import { ArrowUp, CaretDown, Square } from 'phosphor-react';
 import { apiFetch } from '@/utils/api';
 
 interface ModelOption {
   id: string;
-  name: string;
-  description: string;
-  modelPath: string;
-  avatarUrl: string;
+  label: string;
+  provider: string;
   recommended?: boolean;
+  sdk?: boolean;
 }
 
-const MODEL_OPTIONS: ModelOption[] = [
-  {
-    id: 'claude-opus',
-    name: 'Claude Opus 4',
-    description: 'Anthropic',
-    modelPath: 'anthropic/claude-opus-4-6',
-    avatarUrl: 'https://huggingface.co/api/avatars/Anthropic',
-    recommended: true,
-  },
-  {
-    id: 'gpt-4o',
-    name: 'GPT-4o',
-    description: 'OpenAI',
-    modelPath: 'openai/gpt-4o',
-    avatarUrl: 'https://huggingface.co/api/avatars/openai',
-  },
-  {
-    id: 'gemini-flash',
-    name: 'Gemini 2.5 Flash',
-    description: 'Google',
-    modelPath: 'google/gemini-2.5-flash',
-    avatarUrl: 'https://huggingface.co/api/avatars/google',
-  },
-];
-
-const findModelByPath = (path: string): ModelOption | undefined => {
-  return MODEL_OPTIONS.find(m => m.modelPath === path || path?.includes(m.id));
+const PROVIDER_COLORS: Record<string, string> = {
+  anthropic: '#D97757',
+  huggingface: '#FFD21E',
+  openrouter: '#6366F1',
+  claude_sdk: '#0D9488',
 };
+
+const FALLBACK_MODELS: ModelOption[] = [
+  { id: 'anthropic/claude-sonnet-4-6', label: 'Claude Sonnet 4.6', provider: 'anthropic', recommended: true },
+];
 
 interface ChatInputProps {
   onSend: (text: string) => void;
@@ -51,72 +29,86 @@ interface ChatInputProps {
   placeholder?: string;
 }
 
-export default function ChatInput({ onSend, onStop, isProcessing = false, disabled = false, placeholder = 'Describe your ML task...' }: ChatInputProps) {
+export default function ChatInput({
+  onSend,
+  onStop,
+  isProcessing = false,
+  disabled = false,
+  placeholder = 'Describe your ML task...',
+}: ChatInputProps) {
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [models, setModels] = useState<ModelOption[]>(FALLBACK_MODELS);
   const [selectedModelId, setSelectedModelId] = useState<string>(() => {
-    try {
-      const stored = localStorage.getItem('cast-model');
-      if (stored && MODEL_OPTIONS.some(m => m.id === stored)) return stored;
-    } catch { /* localStorage unavailable */ }
-    return MODEL_OPTIONS[0].id;
+    try { return localStorage.getItem('cast-model') || ''; } catch { return ''; }
   });
-  const [modelAnchorEl, setModelAnchorEl] = useState<null | HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/api/config/model')
+    apiFetch('/api/config/model')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.current) {
-          const model = findModelByPath(data.current);
-          if (model) {
-            setSelectedModelId(model.id);
-            try { localStorage.setItem('cast-model', model.id); } catch { /* ignore */ }
+        if (data?.available?.length) {
+          setModels(data.available);
+          const currentId = data.current || data.available[0]?.id;
+          if (currentId) {
+            setSelectedModelId(currentId);
+            try { localStorage.setItem('cast-model', currentId); } catch { /* ignore */ }
           }
         }
       })
       .catch(() => { /* ignore */ });
   }, []);
 
-  const selectedModel = MODEL_OPTIONS.find(m => m.id === selectedModelId) || MODEL_OPTIONS[0];
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [menuOpen]);
+
+  const selectedModel = models.find((m) => m.id === selectedModelId) || models[0];
 
   useEffect(() => {
-    if (!disabled && !isProcessing && inputRef.current) {
-      inputRef.current.focus();
-    }
+    if (!disabled && !isProcessing && inputRef.current) inputRef.current.focus();
   }, [disabled, isProcessing]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   const handleSend = useCallback(() => {
     if (input.trim() && !disabled) {
       onSend(input);
       setInput('');
+      if (inputRef.current) inputRef.current.style.height = 'auto';
     }
   }, [input, disabled, onSend]);
 
   const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         handleSend();
       }
     },
-    [handleSend]
+    [handleSend],
   );
 
-  const handleModelClick = (event: React.MouseEvent<HTMLElement>) => {
-    setModelAnchorEl(event.currentTarget);
-  };
-
-  const handleModelClose = () => {
-    setModelAnchorEl(null);
-  };
-
   const handleSelectModel = async (model: ModelOption) => {
-    handleModelClose();
+    setMenuOpen(false);
     try {
       const res = await apiFetch('/api/config/model', {
         method: 'POST',
-        body: JSON.stringify({ model: model.modelPath }),
+        body: JSON.stringify({ model: model.id }),
       });
       if (res.ok) {
         setSelectedModelId(model.id);
@@ -125,213 +117,175 @@ export default function ChatInput({ onSend, onStop, isProcessing = false, disabl
     } catch { /* ignore */ }
   };
 
+  const hasInput = input.trim().length > 0;
+
   return (
-    <Box
-      sx={{
-        pb: { xs: 2, md: 3 },
-        pt: { xs: 1, md: 1.5 },
-        position: 'relative',
-        zIndex: 10,
-      }}
-    >
-      <Box sx={{ maxWidth: '840px', mx: 'auto', width: '100%', px: { xs: 0, sm: 1, md: 2 } }}>
-        <Box
+    <div style={{ paddingBottom: 24, paddingTop: 12, position: 'relative', zIndex: 10 }}>
+      <style>{`
+        .composer:focus-within { border-color: var(--accent) !important; box-shadow: var(--focus) !important; }
+        .composer textarea::placeholder { color: var(--muted-text); opacity: 0.7; }
+      `}</style>
+      <div style={{ maxWidth: 840, margin: '0 auto', width: '100%', padding: '0 8px' }}>
+        <div
           className="composer"
-          sx={{
+          style={{
             display: 'flex',
-            gap: '10px',
-            alignItems: 'flex-start',
-            bgcolor: 'var(--composer-bg)',
-            borderRadius: '12px',
-            p: '12px 14px',
+            gap: 10,
+            alignItems: 'flex-end',
+            backgroundColor: 'var(--composer-bg)',
+            borderRadius: 12,
+            padding: '12px 14px',
             border: '1px solid var(--border)',
             boxShadow: 'var(--shadow-1)',
             transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-            '&:focus-within': {
-                borderColor: 'var(--accent)',
-                boxShadow: 'var(--focus)',
-            }
           }}
         >
-          <TextField
-            fullWidth
-            multiline
-            maxRows={6}
+          <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             disabled={disabled || isProcessing}
-            variant="standard"
-            inputRef={inputRef}
-            InputProps={{
-                disableUnderline: true,
-                sx: {
-                    color: 'var(--text)',
-                    fontSize: '0.92rem',
-                    fontFamily: 'inherit',
-                    padding: 0,
-                    lineHeight: 1.55,
-                    minHeight: { xs: '40px', md: '48px' },
-                    alignItems: 'flex-start',
-                }
-            }}
-            sx={{
-                flex: 1,
-                '& .MuiInputBase-root': {
-                    p: 0,
-                    backgroundColor: 'transparent',
-                },
-                '& textarea': {
-                    resize: 'none',
-                    padding: '0 !important',
-                }
+            rows={1}
+            style={{
+              flex: 1,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              resize: 'none',
+              color: 'var(--text)',
+              fontSize: '0.92rem',
+              fontFamily: 'inherit',
+              lineHeight: 1.55,
+              minHeight: 40,
+              maxHeight: 160,
+              padding: 0,
+              overflow: 'hidden',
             }}
           />
           {isProcessing ? (
-            <IconButton
+            <button
               onClick={onStop}
-              sx={{
-                mt: 0.5,
-                p: 1,
-                borderRadius: '8px',
+              style={{
+                flexShrink: 0, padding: 8, borderRadius: 8,
+                border: 'none', background: 'none', cursor: 'pointer',
                 color: 'var(--muted-text)',
-                transition: 'all 0.15s',
-                '&:hover': {
-                  bgcolor: 'rgba(220,38,38,0.06)',
-                  color: 'var(--accent-red)',
-                },
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                position: 'relative',
               }}
             >
-              <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <CircularProgress size={24} thickness={3} sx={{ color: 'var(--accent)', position: 'absolute' }} />
-                <StopIcon sx={{ fontSize: 14 }} />
-              </Box>
-            </IconButton>
+              <span style={{
+                position: 'absolute',
+                width: 24, height: 24,
+                border: '2px solid transparent',
+                borderTopColor: 'var(--accent)',
+                borderRadius: '50%',
+                animation: 'spin 0.8s linear infinite',
+              }} />
+              <Square size={14} />
+            </button>
           ) : (
-            <IconButton
+            <button
               onClick={handleSend}
-              disabled={disabled || !input.trim()}
-              sx={{
-                mt: 0.5,
-                p: 1,
-                borderRadius: '8px',
-                bgcolor: input.trim() ? 'var(--accent)' : 'transparent',
-                color: input.trim() ? '#fff' : 'var(--muted-text)',
+              disabled={disabled || !hasInput}
+              style={{
+                flexShrink: 0, padding: 8, borderRadius: 8,
+                border: 'none',
+                cursor: (hasInput && !disabled) ? 'pointer' : 'default',
+                backgroundColor: hasInput ? 'var(--accent)' : 'transparent',
+                color: hasInput ? '#fff' : 'var(--muted-text)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
                 transition: 'all 0.15s',
-                '&:hover': {
-                  bgcolor: input.trim() ? 'var(--accent-light)' : 'var(--hover-bg)',
-                },
-                '&.Mui-disabled': {
-                  opacity: 0.3,
-                  bgcolor: 'transparent',
-                  color: 'var(--muted-text)',
-                },
+                opacity: (!hasInput || disabled) ? 0.3 : 1,
               }}
             >
-              <ArrowUpwardIcon sx={{ fontSize: 18 }} />
-            </IconButton>
+              <ArrowUp size={18} />
+            </button>
           )}
-        </Box>
+        </div>
 
         {/* Model selector */}
-        <Box
-          onClick={handleModelClick}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mt: 1,
-            gap: 0.6,
-            opacity: 0.55,
-            cursor: 'pointer',
-            transition: 'opacity 0.15s',
-            '&:hover': { opacity: 1 },
-          }}
-        >
-          <img
-            src={selectedModel.avatarUrl}
-            alt={selectedModel.name}
-            style={{ height: '13px', width: '13px', objectFit: 'contain', borderRadius: '2px' }}
-          />
-          <Typography variant="caption" sx={{ fontSize: '0.68rem', color: 'var(--muted-text)', fontWeight: 500 }}>
-            {selectedModel.name}
-          </Typography>
-          <ArrowDropDownIcon sx={{ fontSize: '13px', color: 'var(--muted-text)' }} />
-        </Box>
+        <div ref={menuRef} style={{ position: 'relative' }}>
+          <div
+            onClick={() => setMenuOpen((o) => !o)}
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              marginTop: 8, gap: 5,
+              opacity: 0.55, cursor: 'pointer', transition: 'opacity 0.15s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.55')}
+          >
+            <div style={{
+              width: 13, height: 13, borderRadius: 2, flexShrink: 0,
+              backgroundColor: PROVIDER_COLORS[selectedModel?.provider] || 'var(--muted-text)',
+            }} />
+            <span style={{ fontSize: '0.68rem', color: 'var(--muted-text)', fontWeight: 500 }}>{selectedModel?.label}</span>
+            <CaretDown size={13} style={{ color: 'var(--muted-text)' }} />
+          </div>
 
-        <Menu
-          anchorEl={modelAnchorEl}
-          open={Boolean(modelAnchorEl)}
-          onClose={handleModelClose}
-          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-          transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-          slotProps={{
-            paper: {
-              sx: {
-                bgcolor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: 'var(--shadow-2)',
-                mb: 1,
-                borderRadius: '10px',
-                minWidth: 220,
-              }
-            }
-          }}
-        >
-          {MODEL_OPTIONS.map((model) => (
-            <MenuItem
-              key={model.id}
-              onClick={() => handleSelectModel(model)}
-              selected={selectedModelId === model.id}
-              sx={{
-                py: 1.25,
-                px: 2,
-                '&.Mui-selected': {
-                  bgcolor: 'var(--accent-weak)',
-                },
-                '&.Mui-selected:hover': {
-                  bgcolor: 'var(--accent-weak)',
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 36 }}>
-                <img
-                  src={model.avatarUrl}
-                  alt={model.name}
-                  style={{ width: 22, height: 22, borderRadius: '4px', objectFit: 'cover' }}
-                />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                    <Typography sx={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text)' }}>
-                      {model.name}
-                    </Typography>
-                    {model.recommended && (
-                      <Chip
-                        label="Default"
-                        size="small"
-                        sx={{
-                          height: '18px',
-                          fontSize: '0.62rem',
-                          bgcolor: 'var(--accent-weak)',
-                          color: 'var(--accent)',
-                          fontWeight: 600,
-                        }}
-                      />
-                    )}
-                  </Box>
-                }
-                secondary={model.description}
-                secondaryTypographyProps={{
-                  sx: { fontSize: '0.72rem', color: 'var(--muted-text)' }
-                }}
-              />
-            </MenuItem>
-          ))}
-        </Menu>
-      </Box>
-    </Box>
+          {menuOpen && (
+            <div style={{
+              position: 'absolute',
+              bottom: '100%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              marginBottom: 8,
+              backgroundColor: 'var(--surface)',
+              border: '1px solid var(--border)',
+              boxShadow: 'var(--shadow-2)',
+              borderRadius: 10,
+              minWidth: 260,
+              maxHeight: 320,
+              overflowY: 'auto',
+              zIndex: 100,
+            }}>
+              {models.map((model) => {
+                const isSelected = selectedModelId === model.id;
+                return (
+                  <div
+                    key={model.id}
+                    onClick={() => handleSelectModel(model)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      padding: '10px 16px', cursor: 'pointer',
+                      backgroundColor: isSelected ? 'var(--accent-weak)' : 'transparent',
+                      transition: 'background-color 0.12s',
+                    }}
+                    onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--hover-bg)'; }}
+                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  >
+                    <div style={{
+                      width: 22, height: 22, borderRadius: 4, flexShrink: 0,
+                      backgroundColor: PROVIDER_COLORS[model.provider] || 'var(--muted-text)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: '#fff', fontSize: '0.65rem', fontWeight: 700,
+                    }}>
+                      {model.provider[0]?.toUpperCase()}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text)' }}>{model.label}</span>
+                        {model.recommended && (
+                          <span style={{
+                            fontSize: '0.62rem', fontWeight: 600,
+                            backgroundColor: 'var(--accent-weak)', color: 'var(--accent)',
+                            padding: '1px 6px', borderRadius: 4,
+                          }}>
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--muted-text)' }}>{model.provider}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

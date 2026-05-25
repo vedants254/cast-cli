@@ -82,7 +82,7 @@ modal setup
 ### 2. Create the secret bundle
 
 ```bash
-modal secret create ml-intern-secrets \
+modal secret create cast-secrets \
     ANTHROPIC_API_KEY=sk-ant-... \
     HF_TOKEN=hf_... \
     OAUTH_CLIENT_ID=... \

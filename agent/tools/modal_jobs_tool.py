@@ -396,7 +396,7 @@ class ModalJobsTool:
             image = _resolve_image([], base=args.get("image", "python:3.12")).env(env)
             job_type = "Docker"
 
-        app = modal.App(f"ml-intern-job-{uuid.uuid4().hex[:8]}")
+        app = modal.App(f"cast-job-{uuid.uuid4().hex[:8]}")
         secrets = [modal.Secret.from_dict(cast(dict[str, str | None], secret_dict))] if secret_dict else []
 
         fn_kwargs: dict[str, Any] = {

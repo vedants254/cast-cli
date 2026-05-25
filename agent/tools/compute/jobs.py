@@ -181,7 +181,7 @@ class ModalJobRunner:
             image = build_image(registry_base=args.get("image", "python:3.12"), extra_env=env)
             job_type = "Docker"
 
-        app = modal.App(f"ml-intern-job-{uuid.uuid4().hex[:8]}")
+        app = modal.App(f"cast-job-{uuid.uuid4().hex[:8]}")
         secrets = [modal.Secret.from_dict(secret_dict)] if secret_dict else []  # type: ignore[arg-type]
 
         fn_kwargs: dict[str, Any] = {

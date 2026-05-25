@@ -1,21 +1,5 @@
 import { useCallback, useRef, useEffect, useState } from 'react';
-import {
-  Avatar,
-  Box,
-  Drawer,
-  Typography,
-  IconButton,
-  Alert,
-  AlertTitle,
-  Snackbar,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
-import MenuIcon from '@mui/icons-material/Menu';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
-import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
+import { List, CaretLeft, DotsSixVertical, Moon, Sun } from 'phosphor-react';
 
 import { useSessionStore } from '@/store/sessionStore';
 import { useAgentStore } from '@/store/agentStore';
@@ -27,6 +11,40 @@ import WelcomeScreen from '@/components/WelcomeScreen/WelcomeScreen';
 import { apiFetch } from '@/utils/api';
 
 const DRAWER_WIDTH = 272;
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 960);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 959px)');
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isMobile;
+}
+
+function Toast({ open, onClose, children, position = 'bottom', variant = 'warning' }: {
+  open: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+  position?: 'bottom' | 'top';
+  variant?: 'warning' | 'error';
+}) {
+  if (!open) return null;
+  const bg = variant === 'error' ? 'var(--accent-red)' : '#b45309';
+  const posStyle = position === 'top' ? { top: 16 } : { bottom: 16 };
+  return (
+    <div style={{
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', ...posStyle,
+      backgroundColor: bg, color: '#fff', borderRadius: 8, padding: '10px 16px',
+      fontSize: '0.82rem', display: 'flex', alignItems: 'flex-start', gap: 12,
+      boxShadow: 'var(--shadow-2)', zIndex: 9999, maxWidth: 480,
+    }}>
+      <div style={{ flex: 1 }}>{children}</div>
+      <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, opacity: 0.8, fontSize: 18, lineHeight: 1 }}>×</button>
+    </div>
+  );
+}
 
 export default function AppLayout() {
   const { sessions, activeSessionId, deleteSession } = useSessionStore();
@@ -42,12 +60,9 @@ export default function AppLayout() {
     toggleTheme,
   } = useLayoutStore();
 
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-
+  const isMobile = useIsMobile();
   const [showExpiredToast, setShowExpiredToast] = useState(false);
   const disconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const isResizing = useRef(false);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
@@ -55,9 +70,7 @@ export default function AppLayout() {
     const newWidth = window.innerWidth - e.clientX;
     const maxWidth = window.innerWidth * 0.6;
     const minWidth = 300;
-    if (newWidth > minWidth && newWidth < maxWidth) {
-      setRightPanelWidth(newWidth);
-    }
+    if (newWidth > minWidth && newWidth < maxWidth) setRightPanelWidth(newWidth);
   }, [setRightPanelWidth]);
 
   const stopResizing = useCallback(() => {
@@ -89,17 +102,11 @@ export default function AppLayout() {
         const res = await apiFetch('/api/health/llm');
         const data = await res.json();
         if (!cancelled && data.status === 'error') {
-          setLlmHealthError({
-            error: data.error || 'Unknown LLM error',
-            errorType: data.error_type || 'unknown',
-            model: data.model,
-          });
+          setLlmHealthError({ error: data.error || 'Unknown LLM error', errorType: data.error_type || 'unknown', model: data.model });
         } else if (!cancelled) {
           setLlmHealthError(null);
         }
-      } catch {
-        // Backend unreachable -- not an LLM issue, ignore
-      }
+      } catch { /* Backend unreachable */ }
     })();
     return () => { cancelled = true; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,184 +121,127 @@ export default function AppLayout() {
       disconnectTimer.current = null;
       setShowExpiredToast(false);
     }
-    return () => {
-      if (disconnectTimer.current) clearTimeout(disconnectTimer.current);
-    };
+    return () => { if (disconnectTimer.current) clearTimeout(disconnectTimer.current); };
   }, [isConnected, activeSessionId]);
 
-  const handleSessionDead = useCallback(
-    (deadSessionId: string) => {
-      useAgentStore.getState().clearSessionState(deadSessionId);
-      deleteSession(deadSessionId);
-    },
-    [deleteSession],
-  );
+  const handleSessionDead = useCallback((deadSessionId: string) => {
+    useAgentStore.getState().clearSessionState(deadSessionId);
+    deleteSession(deadSessionId);
+  }, [deleteSession]);
 
   const handleSidebarClose = useCallback(() => {
     if (isMobile) setLeftSidebarOpen(false);
   }, [isMobile, setLeftSidebarOpen]);
 
   const llmErrorTitle = llmHealthError
-    ? llmHealthError.errorType === 'credits'
-      ? 'API Credits Exhausted'
-      : llmHealthError.errorType === 'auth'
-      ? 'Invalid API Key'
-      : llmHealthError.errorType === 'rate_limit'
-      ? 'Rate Limited'
-      : llmHealthError.errorType === 'network'
-      ? 'LLM Provider Unreachable'
+    ? llmHealthError.errorType === 'credits' ? 'API Credits Exhausted'
+      : llmHealthError.errorType === 'auth' ? 'Invalid API Key'
+      : llmHealthError.errorType === 'rate_limit' ? 'Rate Limited'
+      : llmHealthError.errorType === 'network' ? 'LLM Provider Unreachable'
       : 'LLM Error'
     : '';
 
   if (!hasAnySessions) {
     return (
-      <Box sx={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
         <WelcomeScreen />
-      </Box>
+      </div>
     );
   }
 
-  const sidebarDrawer = (
-    <Drawer
-      variant={isMobile ? 'temporary' : 'persistent'}
-      anchor="left"
-      open={isLeftSidebarOpen}
-      onClose={() => setLeftSidebarOpen(false)}
-      ModalProps={{ keepMounted: true }}
-      sx={{
-        '& .MuiDrawer-paper': {
-          boxSizing: 'border-box',
-          width: DRAWER_WIDTH,
-          borderRight: '1px solid',
-          borderColor: 'divider',
-          top: 0,
-          height: '100%',
-          bgcolor: 'var(--bg)',
-        },
-      }}
-    >
+  const sidebar = (
+    <div style={{ height: '100%', backgroundColor: 'var(--bg)', width: DRAWER_WIDTH }}>
       <SessionSidebar onClose={handleSidebarClose} />
-    </Drawer>
+    </div>
   );
 
   return (
-    <Box sx={{ display: 'flex', width: '100%', height: '100%' }}>
-      {isMobile ? (
-        sidebarDrawer
-      ) : (
-        <Box
-          component="nav"
-          sx={{
-            width: isLeftSidebarOpen ? DRAWER_WIDTH : 0,
-            flexShrink: 0,
-            transition: isResizing.current ? 'none' : 'width 0.2s',
-            overflow: 'hidden',
-          }}
-        >
-          {sidebarDrawer}
-        </Box>
+    <div style={{ display: 'flex', width: '100%', height: '100%', position: 'relative' }}>
+      {/* Desktop sidebar */}
+      {!isMobile && (
+        <div style={{
+          width: isLeftSidebarOpen ? DRAWER_WIDTH : 0,
+          flexShrink: 0,
+          transition: 'width 0.2s',
+          overflow: 'hidden',
+          borderRight: isLeftSidebarOpen ? '1px solid var(--border)' : 'none',
+        }}>
+          {sidebar}
+        </div>
       )}
 
-      <Box
-        sx={{
-          flexGrow: 1,
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          transition: isResizing.current ? 'none' : 'width 0.2s',
-          overflow: 'hidden',
-          minWidth: 0,
-        }}
-      >
+      {/* Mobile sidebar overlay */}
+      {isMobile && isLeftSidebarOpen && (
+        <>
+          <div
+            onClick={() => setLeftSidebarOpen(false)}
+            style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(2px)', zIndex: 1200 }}
+          />
+          <div style={{
+            position: 'fixed', top: 0, left: 0, bottom: 0, width: DRAWER_WIDTH,
+            zIndex: 1201, boxShadow: 'var(--shadow-2)',
+          }}>
+            {sidebar}
+          </div>
+        </>
+      )}
+
+      {/* Main content */}
+      <div style={{ flexGrow: 1, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
         {/* Top bar */}
-        <Box sx={{
-          height: { xs: 52, md: 56 },
-          px: { xs: 1, md: 2 },
+        <div style={{
+          height: isMobile ? 52 : 56,
+          padding: isMobile ? '0 8px' : '0 16px',
           display: 'flex',
           alignItems: 'center',
-          borderBottom: 1,
-          borderColor: 'divider',
-          bgcolor: 'var(--bg)',
-          zIndex: 1200,
+          borderBottom: '1px solid var(--border)',
+          backgroundColor: 'var(--bg)',
+          zIndex: 100,
           flexShrink: 0,
         }}>
-          <IconButton onClick={toggleLeftSidebar} size="small" sx={{ color: 'var(--muted-text)' }}>
-            {isLeftSidebarOpen && !isMobile ? <ChevronLeftIcon /> : <MenuIcon />}
-          </IconButton>
+          <button
+            onClick={toggleLeftSidebar}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 6, color: 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
+          >
+            {isLeftSidebarOpen && !isMobile ? <CaretLeft size={18} /> : <List size={18} />}
+          </button>
 
-          <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.75 }}>
-            <Box
-              sx={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                bgcolor: 'var(--accent)',
-                flexShrink: 0,
-              }}
-            />
-            <Typography
-              variant="subtitle1"
-              sx={{
-                fontWeight: 700,
-                color: 'var(--text)',
-                letterSpacing: '-0.02em',
-                fontSize: { xs: '0.9rem', md: '0.95rem' },
-              }}
-            >
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+            <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent)', flexShrink: 0 }} />
+            <span style={{ fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.02em', fontSize: isMobile ? '0.9rem' : '0.95rem' }}>
               cast
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <IconButton
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <button
               onClick={toggleTheme}
-              size="small"
-              sx={{
-                color: 'var(--muted-text)',
-                '&:hover': { color: 'var(--accent)', bgcolor: 'var(--accent-weak)' },
-              }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 6, color: 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
             >
-              {themeMode === 'dark' ? <LightModeOutlinedIcon fontSize="small" /> : <DarkModeOutlinedIcon fontSize="small" />}
-            </IconButton>
+              {themeMode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
 
             {user?.picture ? (
-              <Avatar
-                src={user.picture}
-                alt={user.username || 'User'}
-                sx={{ width: 28, height: 28, ml: 0.5 }}
-              />
+              <img src={user.picture} alt={user.username || 'User'} style={{ width: 28, height: 28, borderRadius: '50%', marginLeft: 4, objectFit: 'cover' }} />
             ) : user?.username ? (
-              <Avatar
-                sx={{
-                  width: 28,
-                  height: 28,
-                  ml: 0.5,
-                  bgcolor: 'var(--accent)',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                }}
-              >
+              <div style={{
+                width: 28, height: 28, borderRadius: '50%', marginLeft: 4,
+                backgroundColor: 'var(--accent)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '0.75rem', fontWeight: 700,
+              }}>
                 {user.username[0].toUpperCase()}
-              </Avatar>
+              </div>
             ) : null}
-          </Box>
-        </Box>
+          </div>
+        </div>
 
         {/* Chat + Code Panel */}
-        <Box sx={{ flexGrow: 1, display: 'flex', overflow: 'hidden' }}>
-          <Box
-            component="main"
-            className="chat-pane"
-            sx={{
-              flexGrow: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              bgcolor: 'var(--bg)',
-              p: { xs: 1, sm: 1.5, md: 2 },
-              minWidth: 0,
-            }}
-          >
+        <div style={{ flexGrow: 1, display: 'flex', overflow: 'hidden' }}>
+          <main className="chat-pane" style={{
+            flexGrow: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden',
+            backgroundColor: 'var(--bg)', padding: isMobile ? 8 : 16, minWidth: 0,
+          }}>
             {activeSessionId ? (
               sessions.map((s) => (
                 <SessionChat
@@ -302,118 +252,73 @@ export default function AppLayout() {
                 />
               ))
             ) : (
-              <Box
-                sx={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexDirection: 'column',
-                  gap: 1.5,
-                  px: 2,
-                }}
-              >
-                <Typography variant="h6" sx={{ color: 'var(--muted-text)', fontWeight: 500, fontSize: { xs: '0.95rem', md: '1.1rem' } }}>
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, padding: '0 16px' }}>
+                <span style={{ color: 'var(--muted-text)', fontWeight: 500, fontSize: isMobile ? '0.95rem' : '1.1rem' }}>
                   No session selected
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'var(--muted-text)', opacity: 0.7, fontSize: '0.85rem' }}>
+                </span>
+                <span style={{ color: 'var(--muted-text)', opacity: 0.7, fontSize: '0.85rem' }}>
                   Start a new task from the sidebar
-                </Typography>
-              </Box>
+                </span>
+              </div>
             )}
-          </Box>
+          </main>
 
           {isRightPanelOpen && !isMobile && (
             <>
-              <Box
+              <div
                 onMouseDown={startResizing}
-                sx={{
-                  width: '3px',
-                  cursor: 'col-resize',
-                  bgcolor: 'divider',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'background-color 0.2s',
-                  flexShrink: 0,
-                  '&:hover': { bgcolor: 'var(--accent)' },
+                style={{
+                  width: 3, cursor: 'col-resize', backgroundColor: 'var(--border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0, transition: 'background-color 0.2s',
                 }}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent)')}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--border)')}
               >
-                <DragIndicatorIcon
-                  sx={{ fontSize: '0.8rem', color: 'text.secondary', pointerEvents: 'none' }}
-                />
-              </Box>
-              <Box
-                sx={{
-                  width: rightPanelWidth,
-                  flexShrink: 0,
-                  height: '100%',
-                  overflow: 'hidden',
-                  borderLeft: '1px solid',
-                  borderColor: 'divider',
-                  bgcolor: 'var(--bg)',
-                }}
-              >
+                <DotsSixVertical size={12} style={{ color: 'var(--muted-text)', pointerEvents: 'none' }} />
+              </div>
+              <div style={{
+                width: rightPanelWidth, flexShrink: 0, height: '100%', overflow: 'hidden',
+                borderLeft: '1px solid var(--border)', backgroundColor: 'var(--bg)',
+              }}>
                 <CodePanel />
-              </Box>
+              </div>
             </>
           )}
-        </Box>
-      </Box>
+        </div>
+      </div>
 
-      {isMobile && (
-        <Drawer
-          anchor="bottom"
-          open={isRightPanelOpen}
-          onClose={() => useLayoutStore.getState().setRightPanelOpen(false)}
-          sx={{
-            '& .MuiDrawer-paper': {
-              height: '75vh',
-              borderTopLeftRadius: 16,
-              borderTopRightRadius: 16,
-              bgcolor: 'var(--bg)',
-            },
-          }}
-        >
-          <CodePanel />
-        </Drawer>
+      {/* Mobile code panel bottom sheet */}
+      {isMobile && isRightPanelOpen && (
+        <>
+          <div
+            onClick={() => useLayoutStore.getState().setRightPanelOpen(false)}
+            style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.3)', zIndex: 1200 }}
+          />
+          <div style={{
+            position: 'fixed', bottom: 0, left: 0, right: 0, height: '75vh',
+            borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: 'var(--bg)',
+            zIndex: 1201, overflow: 'hidden',
+          }}>
+            <CodePanel />
+          </div>
+        </>
       )}
 
-      <Snackbar
-        open={showExpiredToast}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        onClose={() => setShowExpiredToast(false)}
-      >
-        <Alert
-          severity="warning"
-          variant="filled"
-          onClose={() => setShowExpiredToast(false)}
-          sx={{ fontSize: '0.8rem' }}
-        >
-          Task expired — create a new task to continue.
-        </Alert>
-      </Snackbar>
-      <Snackbar
-        open={!!llmHealthError}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        onClose={() => setLlmHealthError(null)}
-      >
-        <Alert
-          severity="error"
-          variant="filled"
-          onClose={() => setLlmHealthError(null)}
-          sx={{ fontSize: '0.8rem', maxWidth: 480 }}
-        >
-          <AlertTitle sx={{ fontWeight: 700, fontSize: '0.85rem' }}>
-            {llmErrorTitle}
-          </AlertTitle>
+      <Toast open={showExpiredToast} onClose={() => setShowExpiredToast(false)} position="bottom" variant="warning">
+        Task expired — create a new task to continue.
+      </Toast>
+
+      <Toast open={!!llmHealthError} onClose={() => setLlmHealthError(null)} position="top" variant="error">
+        <div>
+          <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 2 }}>{llmErrorTitle}</div>
           {llmHealthError && (
-            <Typography variant="body2" sx={{ fontSize: '0.78rem', opacity: 0.9 }}>
+            <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>
               {llmHealthError.model} — {llmHealthError.error.slice(0, 150)}
-            </Typography>
+            </div>
           )}
-        </Alert>
-      </Snackbar>
-    </Box>
+        </div>
+      </Toast>
+    </div>
   );
 }

@@ -7,10 +7,9 @@ import json
 import logging
 import os
 from contextlib import contextmanager
-from dataclasses import dataclass
 from typing import Generator
 
-from litellm import ChatCompletionMessageToolCall, Message, acompletion
+from litellm import ChatCompletionMessageToolCall, Message
 from litellm.exceptions import ContextWindowExceededError
 
 # Opt-in verbose LiteLLM debug logging. Set LITELLM_DEBUG=1 in .env to surface
@@ -22,6 +21,7 @@ if os.environ.get("LITELLM_DEBUG", "").lower() in ("1", "true", "yes"):
 
     _litellm._turn_on_debug()
 
+from agent.backends.litellm_backend import _friendly_error_message
 from agent.backends.router import get_backend
 from agent.config import Config
 from agent.core.doom_loop import check_for_doom_loop
@@ -50,72 +50,6 @@ def _maybe_span(name: str, **attrs: str) -> Generator[None, None, None]:
 logger = logging.getLogger(__name__)
 
 ToolCall = ChatCompletionMessageToolCall
-
-
-def _resolve_copilot_params(model_name: str) -> dict:
-    """Build LiteLLM kwargs for ``copilot/<model>`` model strings.
-
-    Routes through GitHub Copilot's OpenAI-compatible chat endpoint using
-    the device-flow OAuth token cached by ``ml-intern copilot login``.
-    The session token is short-lived (~25 min); :func:`copilot.get_session_token`
-    handles refresh transparently.
-    """
-    from agent.providers import copilot
-
-    actual_model = model_name.removeprefix("copilot/")
-    return {
-        "model": f"openai/{actual_model}",
-        "api_base": copilot.COPILOT_API_BASE,
-        "api_key": copilot.get_oauth_token(),
-        "extra_headers": copilot.EDITOR_HEADERS,
-    }
-
-
-def _resolve_hf_router_params(
-    model_name: str, session_hf_token: str | None = None
-) -> dict:
-    """
-    Build LiteLLM kwargs for HuggingFace Router models.
-
-    api-inference.huggingface.co is deprecated; the new router lives at
-    router.huggingface.co/<provider>/v3/openai.  LiteLLM's built-in
-    ``huggingface/`` provider still targets the old endpoint, so we
-    rewrite model names to ``openai/`` and supply the correct api_base.
-
-    Input format:  huggingface/<router_provider>/<org>/<model>
-    Example:       huggingface/novita/moonshotai/kimi-k2.5
-
-    Token resolution (first non-empty wins):
-      1. INFERENCE_TOKEN env — shared key on the hosted Space so inference
-         is free for users and billed to the Space owner.
-      2. session.hf_token — the user's own token (CLI or self-hosted),
-         resolved from env / huggingface-cli login / cached token file.
-      3. HF_TOKEN env — belt-and-suspenders fallback for CLI users.
-    """
-    if model_name.startswith("copilot/"):
-        return _resolve_copilot_params(model_name)
-    if not model_name.startswith("huggingface/"):
-        return {"model": model_name}
-
-    parts = model_name.split(
-        "/", 2
-    )  # ['huggingface', 'novita', 'moonshotai/kimi-k2.5']
-    if len(parts) < 3:
-        return {"model": model_name}
-
-    router_provider = parts[1]
-    actual_model = parts[2]
-    api_key = (
-        os.environ.get("INFERENCE_TOKEN")
-        or session_hf_token
-        or os.environ.get("HF_TOKEN")
-    )
-
-    return {
-        "model": f"openai/{actual_model}",
-        "api_base": f"https://router.huggingface.co/{router_provider}/v3/openai",
-        "api_key": api_key,
-    }
 
 
 def _validate_tool_args(tool_args: dict) -> tuple[bool, str | None]:
@@ -210,65 +144,6 @@ def _needs_approval(
     return False
 
 
-# -- LLM retry constants --------------------------------------------------
-_MAX_LLM_RETRIES = 3
-_LLM_RETRY_DELAYS = [5, 15, 30]  # seconds between retries
-
-
-def _is_transient_error(error: Exception) -> bool:
-    """Return True for errors that are likely transient and worth retrying."""
-    err_str = str(error).lower()
-    transient_patterns = [
-        "timeout",
-        "timed out",
-        "429",
-        "rate limit",
-        "rate_limit",
-        "503",
-        "service unavailable",
-        "502",
-        "bad gateway",
-        "500",
-        "internal server error",
-        "overloaded",
-        "capacity",
-        "connection reset",
-        "connection refused",
-        "connection error",
-        "eof",
-        "broken pipe",
-    ]
-    return any(pattern in err_str for pattern in transient_patterns)
-
-
-def _friendly_error_message(error: Exception) -> str | None:
-    """Return a user-friendly message for known error types, or None to fall back to traceback."""
-    err_str = str(error).lower()
-
-    if (
-        "authentication" in err_str
-        or "unauthorized" in err_str
-        or "invalid x-api-key" in err_str
-    ):
-        return (
-            "Authentication failed — your API key is missing or invalid.\n\n"
-            "To fix this, set the API key for your model provider:\n"
-            "  • Anthropic:   export ANTHROPIC_API_KEY=sk-...\n"
-            "  • OpenAI:      export OPENAI_API_KEY=sk-...\n"
-            "  • HF Router:   export HF_TOKEN=hf_...\n\n"
-            "You can also add it to a .env file in the project root.\n"
-            "To switch models, use the /model command."
-        )
-
-    if "insufficient" in err_str and "credit" in err_str:
-        return (
-            "Insufficient API credits. Please check your account balance "
-            "at your model provider's dashboard."
-        )
-
-    return None
-
-
 async def _compact_and_notify(session: Session) -> None:
     """Run compaction and send event if context was reduced."""
     old_length = session.context_manager.context_length
@@ -326,193 +201,6 @@ async def _cleanup_on_cancel(session: Session) -> None:
             except Exception as e:
                 logger.warning("Failed to cancel HF job %s: %s", job_id, e)
         session._running_job_ids.clear()
-
-
-@dataclass
-class LLMResult:
-    """Result from an LLM call (streaming or non-streaming)."""
-
-    content: str | None
-    tool_calls_acc: dict[int, dict]
-    token_count: int
-    finish_reason: str | None
-
-
-async def _call_llm_streaming(
-    session: Session, messages, tools, llm_params
-) -> LLMResult:
-    """Call the LLM with streaming, emitting assistant_chunk events."""
-    response = None
-    for _llm_attempt in range(_MAX_LLM_RETRIES):
-        try:
-            response = await acompletion(
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                stream=True,
-                stream_options={"include_usage": True},
-                timeout=600,
-                **llm_params,
-            )
-            break
-        except ContextWindowExceededError:
-            raise
-        except Exception as e:
-            if _llm_attempt < _MAX_LLM_RETRIES - 1 and _is_transient_error(e):
-                _delay = _LLM_RETRY_DELAYS[_llm_attempt]
-                logger.warning(
-                    "Transient LLM error (attempt %d/%d): %s — retrying in %ds",
-                    _llm_attempt + 1,
-                    _MAX_LLM_RETRIES,
-                    e,
-                    _delay,
-                )
-                await session.send_event(
-                    Event(
-                        event_type="tool_log",
-                        data={
-                            "tool": "system",
-                            "log": f"LLM connection error, retrying in {_delay}s...",
-                        },
-                    )
-                )
-                await asyncio.sleep(_delay)
-                continue
-            raise
-
-    full_content = ""
-    tool_calls_acc: dict[int, dict] = {}
-    token_count = 0
-    finish_reason = None
-
-    assert response is not None
-    async for chunk in response:
-        if session.is_cancelled:
-            tool_calls_acc.clear()
-            break
-
-        choice = chunk.choices[0] if chunk.choices else None
-        if not choice:
-            if hasattr(chunk, "usage") and chunk.usage:
-                token_count = chunk.usage.total_tokens
-            continue
-
-        delta = choice.delta
-        if choice.finish_reason:
-            finish_reason = choice.finish_reason
-
-        if delta.content:
-            full_content += delta.content
-            await session.send_event(
-                Event(event_type="assistant_chunk", data={"content": delta.content})
-            )
-
-        if delta.tool_calls:
-            for tc_delta in delta.tool_calls:
-                idx = tc_delta.index
-                if idx not in tool_calls_acc:
-                    tool_calls_acc[idx] = {
-                        "id": "",
-                        "type": "function",
-                        "function": {"name": "", "arguments": ""},
-                    }
-                if tc_delta.id:
-                    tool_calls_acc[idx]["id"] = tc_delta.id
-                if tc_delta.function:
-                    if tc_delta.function.name:
-                        tool_calls_acc[idx]["function"]["name"] += (
-                            tc_delta.function.name
-                        )
-                    if tc_delta.function.arguments:
-                        tool_calls_acc[idx]["function"]["arguments"] += (
-                            tc_delta.function.arguments
-                        )
-
-        if hasattr(chunk, "usage") and chunk.usage:
-            token_count = chunk.usage.total_tokens
-
-    return LLMResult(
-        content=full_content or None,
-        tool_calls_acc=tool_calls_acc,
-        token_count=token_count,
-        finish_reason=finish_reason,
-    )
-
-
-async def _call_llm_non_streaming(
-    session: Session, messages, tools, llm_params
-) -> LLMResult:
-    """Call the LLM without streaming, emit assistant_message at the end."""
-    response = None
-    for _llm_attempt in range(_MAX_LLM_RETRIES):
-        try:
-            response = await acompletion(
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                stream=False,
-                timeout=600,
-                **llm_params,
-            )
-            break
-        except ContextWindowExceededError:
-            raise
-        except Exception as e:
-            if _llm_attempt < _MAX_LLM_RETRIES - 1 and _is_transient_error(e):
-                _delay = _LLM_RETRY_DELAYS[_llm_attempt]
-                logger.warning(
-                    "Transient LLM error (attempt %d/%d): %s — retrying in %ds",
-                    _llm_attempt + 1,
-                    _MAX_LLM_RETRIES,
-                    e,
-                    _delay,
-                )
-                await session.send_event(
-                    Event(
-                        event_type="tool_log",
-                        data={
-                            "tool": "system",
-                            "log": f"LLM connection error, retrying in {_delay}s...",
-                        },
-                    )
-                )
-                await asyncio.sleep(_delay)
-                continue
-            raise
-
-    if response is None:
-        raise RuntimeError("LLM returned no response after retries")
-    choice = response.choices[0]
-    message = choice.message
-    content = message.content or None
-    finish_reason = choice.finish_reason
-    token_count = response.usage.total_tokens if response.usage else 0
-
-    # Build tool_calls_acc in the same format as streaming
-    tool_calls_acc: dict[int, dict] = {}
-    if message.tool_calls:
-        for idx, tc in enumerate(message.tool_calls):
-            tool_calls_acc[idx] = {
-                "id": tc.id,
-                "type": "function",
-                "function": {
-                    "name": tc.function.name,
-                    "arguments": tc.function.arguments,
-                },
-            }
-
-    # Emit the full message as a single event
-    if content:
-        await session.send_event(
-            Event(event_type="assistant_message", data={"content": content})
-        )
-
-    return LLMResult(
-        content=content,
-        tool_calls_acc=tool_calls_acc,
-        token_count=token_count,
-        finish_reason=finish_reason,
-    )
 
 
 class Handlers:

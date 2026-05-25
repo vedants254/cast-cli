@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Stack, Typography, Chip, Button, TextField, IconButton, Link, CircularProgress } from '@mui/material';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import LaunchIcon from '@mui/icons-material/Launch';
-import SendIcon from '@mui/icons-material/Send';
-import BlockIcon from '@mui/icons-material/Block';
+import { CheckCircle, WarningCircle, ArrowSquareOut, Hourglass, PaperPlaneRight, ProhibitInset } from 'phosphor-react';
 import { useAgentStore } from '@/store/agentStore';
 import { useLayoutStore } from '@/store/layoutStore';
 import { logger } from '@/utils/logger';
 import { RESEARCH_MAX_STEPS } from '@/lib/research-store';
 import type { UIMessage } from 'ai';
 
-// ---------------------------------------------------------------------------
-// Type helpers — extract the dynamic-tool part type from UIMessage
-// ---------------------------------------------------------------------------
 type DynamicToolPart = Extract<UIMessage['parts'][number], { type: 'dynamic-tool' }>;
-
 type ToolPartState = DynamicToolPart['state'];
 
-/** Check if a tool part was cancelled (output-error with cancellation message). */
 function isCancelledTool(tool: DynamicToolPart): boolean {
   return tool.state === 'output-error' &&
     typeof (tool as Record<string, unknown>).errorText === 'string' &&
@@ -32,11 +20,6 @@ interface ToolCallGroupProps {
   approveTools: (approvals: Array<{ tool_call_id: string; approved: boolean; feedback?: string | null; edited_script?: string | null }>) => Promise<boolean>;
 }
 
-// ---------------------------------------------------------------------------
-// Research sub-steps (inline under the research tool row)
-// ---------------------------------------------------------------------------
-
-/** Hook that ticks every second while startedAt is set, returning elapsed seconds. */
 function useElapsed(startedAt: number | null): number | null {
   const [elapsed, setElapsed] = useState<number | null>(null);
   useEffect(() => {
@@ -48,18 +31,13 @@ function useElapsed(startedAt: number | null): number | null {
   return elapsed;
 }
 
-/** Format token count like the CLI: "12.4k" or "800". */
 function formatTokens(tokens: number): string {
   return tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
 }
-
-/** Format elapsed seconds like the CLI: "18s" or "2m 5s". */
 function formatElapsed(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
-
-/** Build the research stats chip label. */
 function researchChipLabel(
   stats: { toolCount: number; tokenCount: number; startedAt: number | null; finalElapsed: number | null },
   liveElapsed: number | null,
@@ -71,10 +49,9 @@ function researchChipLabel(
   if (stats.toolCount > 0) parts.push(`${stats.toolCount} tools`);
   if (stats.tokenCount > 0) parts.push(`${formatTokens(stats.tokenCount)} tokens`);
   if (elapsed !== null) parts.push(formatElapsed(elapsed));
-  return parts.join(' \u00B7 ');
+  return parts.join(' · ');
 }
 
-/** Parse JSON args from a step string like "tool_name  {json}" (may be truncated at 80 chars). */
 function parseStepArgs(step: string): Record<string, string> {
   const jsonStart = step.indexOf('{');
   if (jsonStart < 0) return {};
@@ -87,186 +64,84 @@ function parseStepArgs(step: string): Record<string, string> {
     }
     return result;
   } catch {
-    // JSON likely truncated — extract key-value pairs via regex
     const result: Record<string, string> = {};
-    // Match complete "key": "value" pairs
-    for (const m of jsonStr.matchAll(/"(\w+)":\s*"([^"]*)"/g)) {
-      result[m[1]] = m[2];
-    }
-    // Match truncated trailing value: "key": "value... (no closing quote)
+    for (const m of jsonStr.matchAll(/"(\w+)":\s*"([^"]*)"/g)) { result[m[1]] = m[2]; }
     if (Object.keys(result).length === 0 || !result.query) {
       const trunc = jsonStr.match(/"(\w+)":\s*"([^"]+)$/);
-      if (trunc && !result[trunc[1]]) {
-        result[trunc[1]] = trunc[2];
-      }
+      if (trunc && !result[trunc[1]]) result[trunc[1]] = trunc[2];
     }
     return result;
   }
 }
 
-/** Pretty labels for research sub-agent tool calls */
 function formatResearchStep(raw: string): { label: string } {
-  // Backend sends logs like "▸ tool_name  {args}" — strip the prefix
   const step = raw.replace(/^▸\s*/, '');
   const args = parseStepArgs(step);
-
-  if (step.startsWith('github_find_examples')) {
-    const detail = (args.keyword) || (args.repo);
-    return { label: detail ? `Finding examples: ${detail}` : 'Finding examples' };
-  }
-  if (step.startsWith('github_read_file')) {
-    const path = (args.path) || '';
-    const filename = path.split('/').pop() || path;
-    return { label: filename ? `Reading ${filename}` : 'Reading file' };
-  }
-  if (step.startsWith('explore_hf_docs')) {
-    const endpoint = (args.endpoint) || (args.query);
-    return { label: endpoint ? `Exploring docs: ${endpoint}` : 'Exploring docs' };
-  }
-  if (step.startsWith('fetch_hf_docs')) {
-    const url = (args.url) || '';
-    const page = url.split('/').pop()?.replace(/\.md$/, '');
-    return { label: page ? `Reading docs: ${page}` : 'Fetching docs' };
-  }
-  if (step.startsWith('hf_inspect_dataset')) {
-    const dataset = (args.dataset);
-    return { label: dataset ? `Inspecting dataset: ${dataset}` : 'Inspecting dataset' };
-  }
+  if (step.startsWith('github_find_examples')) { const d = args.keyword || args.repo; return { label: d ? `Finding examples: ${d}` : 'Finding examples' }; }
+  if (step.startsWith('github_read_file')) { const f = (args.path || '').split('/').pop() || args.path; return { label: f ? `Reading ${f}` : 'Reading file' }; }
+  if (step.startsWith('explore_hf_docs')) { const d = args.endpoint || args.query; return { label: d ? `Exploring docs: ${d}` : 'Exploring docs' }; }
+  if (step.startsWith('fetch_hf_docs')) { const p = (args.url || '').split('/').pop()?.replace(/\.md$/, ''); return { label: p ? `Reading docs: ${p}` : 'Fetching docs' }; }
+  if (step.startsWith('hf_inspect_dataset')) { return { label: args.dataset ? `Inspecting dataset: ${args.dataset}` : 'Inspecting dataset' }; }
   if (step.startsWith('hf_papers')) {
     const op = args.operation as string;
-    const detail = (args.query) || (args.arxiv_id);
-    const opLabels: Record<string, string> = {
-      trending: 'Browsing trending papers',
-      search: 'Searching papers',
-      paper_details: 'Reading paper details',
-      read_paper: 'Reading paper',
-      citation_graph: 'Tracing citations',
-      snippet_search: 'Searching paper snippets',
-      recommend: 'Finding related papers',
-      find_datasets: 'Finding paper datasets',
-      find_models: 'Finding paper models',
-      find_collections: 'Finding paper collections',
-      find_all_resources: 'Finding paper resources',
-    };
+    const detail = args.query || args.arxiv_id;
+    const opLabels: Record<string, string> = { trending: 'Browsing trending papers', search: 'Searching papers', paper_details: 'Reading paper details', read_paper: 'Reading paper', citation_graph: 'Tracing citations', snippet_search: 'Searching paper snippets', recommend: 'Finding related papers', find_datasets: 'Finding paper datasets', find_models: 'Finding paper models', find_collections: 'Finding paper collections', find_all_resources: 'Finding paper resources' };
     const base = (op && opLabels[op]) || 'Searching papers';
     return { label: detail ? `${base}: ${detail}` : base };
   }
-  if (step.startsWith('find_hf_api')) {
-    const detail = (args.query) || (args.tag);
-    return { label: detail ? `Finding API: ${detail}` : 'Finding API endpoints' };
-  }
-  if (step.startsWith('hf_repo_files')) {
-    const repo = (args.repo_id) || (args.repo);
-    return { label: repo ? `Reading ${repo} files` : 'Reading repo files' };
-  }
-  if (step.startsWith('read')) {
-    const path = (args.path) || '';
-    const filename = path.split('/').pop();
-    return { label: filename ? `Reading ${filename}` : 'Reading file' };
-  }
-  if (step.startsWith('bash')) {
-    const cmd = args.command as string;
-    const short = cmd && cmd.length > 40 ? cmd.slice(0, 40) + '...' : cmd;
-    return { label: short ? `Running: ${short}` : 'Running command' };
-  }
+  if (step.startsWith('find_hf_api')) { const d = args.query || args.tag; return { label: d ? `Finding API: ${d}` : 'Finding API endpoints' }; }
+  if (step.startsWith('hf_repo_files')) { const r = args.repo_id || args.repo; return { label: r ? `Reading ${r} files` : 'Reading repo files' }; }
+  if (step.startsWith('read')) { const f = (args.path || '').split('/').pop(); return { label: f ? `Reading ${f}` : 'Reading file' }; }
+  if (step.startsWith('bash')) { const cmd = args.command as string; const short = cmd && cmd.length > 40 ? cmd.slice(0, 40) + '...' : cmd; return { label: short ? `Running: ${short}` : 'Running command' }; }
   return { label: step.replace(/^▸\s*/, '') };
 }
 
-/** Rolling 2-line display of research sub-tool calls — hidden when complete. */
 function ResearchSteps({ steps, isRunning }: { steps: string[]; isRunning: boolean }) {
   if (!isRunning) return null;
   const visible = steps.slice(-RESEARCH_MAX_STEPS);
   if (visible.length === 0) return null;
-
   return (
-    <Box sx={{ pl: 4.5, pr: 1.5, pb: 1, pt: 0.25 }}>
+    <div style={{ paddingLeft: 36, paddingRight: 12, paddingBottom: 8, paddingTop: 2 }}>
       {visible.map((step, i) => {
         const { label } = formatResearchStep(step);
         const isLast = i === visible.length - 1;
         return (
-          <Stack
-            key={i}
-            direction="row"
-            alignItems="center"
-            spacing={0.75}
-            sx={{ py: 0.2 }}
-          >
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0' }}>
             {isLast ? (
-              <CircularProgress size={10} thickness={5} sx={{ color: 'var(--accent-yellow)', flexShrink: 0 }} />
+              <span style={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid var(--accent-yellow)', flexShrink: 0, animation: 'spin 1s linear infinite', display: 'inline-block' }} />
             ) : (
-              <CheckCircleOutlineIcon sx={{ fontSize: 12, color: 'var(--muted-text)', flexShrink: 0 }} />
+              <CheckCircle size={12} style={{ color: 'var(--muted-text)', flexShrink: 0 }} />
             )}
-            <Typography
-              sx={{
-                fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                fontSize: '0.68rem',
-                color: isLast ? 'var(--text)' : 'var(--muted-text)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <span style={{ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: '0.68rem', color: isLast ? 'var(--text)' : 'var(--muted-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {label}
-            </Typography>
-          </Stack>
+            </span>
+          </div>
         );
       })}
-    </Box>
+    </div>
   );
 }
 
-// Stable reference to avoid infinite re-renders from Zustand selectors
 const EMPTY_STEPS: string[] = [];
 
-// ---------------------------------------------------------------------------
-// Hardware pricing ($/hr) — from HF Spaces & Jobs pricing
-// ---------------------------------------------------------------------------
 const HARDWARE_PRICING: Record<string, string> = {
-  'cpu-basic': 'free',
-  'cpu-upgrade': '$0.03/hr',
-  't4-small': '$0.60/hr',
-  't4-medium': '$1.00/hr',
-  'a10g-small': '$1.05/hr',
-  'a10g-large': '$3.15/hr',
-  'a10g-largex2': '$6.30/hr',
-  'a10g-largex4': '$12.60/hr',
-  'a100-large': '$4.13/hr',
-  'a100x4': '$16.52/hr',
-  'a100x8': '$33.04/hr',
-  'l4x1': '$0.80/hr',
-  'l4x4': '$3.20/hr',
-  'l40sx1': '$1.80/hr',
-  'l40sx4': '$7.20/hr',
-  'l40sx8': '$14.40/hr',
+  'cpu-basic': 'free', 'cpu-upgrade': '$0.03/hr', 't4-small': '$0.60/hr', 't4-medium': '$1.00/hr',
+  'a10g-small': '$1.05/hr', 'a10g-large': '$3.15/hr', 'a10g-largex2': '$6.30/hr', 'a10g-largex4': '$12.60/hr',
+  'a100-large': '$4.13/hr', 'a100x4': '$16.52/hr', 'a100x8': '$33.04/hr', 'l4x1': '$0.80/hr',
+  'l4x4': '$3.20/hr', 'l40sx1': '$1.80/hr', 'l40sx4': '$7.20/hr', 'l40sx8': '$14.40/hr',
 };
-
-function costLabel(hardware: string): string | null {
-  return HARDWARE_PRICING[hardware] || null;
-}
-
-// ---------------------------------------------------------------------------
-// Visual helpers
-// ---------------------------------------------------------------------------
+function costLabel(hardware: string): string | null { return HARDWARE_PRICING[hardware] || null; }
 
 function StatusIcon({ state, cancelled, isRejected }: { state: ToolPartState; cancelled?: boolean; isRejected?: boolean }) {
-  if (cancelled || isRejected) {
-    return <BlockIcon sx={{ fontSize: 16, color: 'var(--muted-text)' }} />;
-  }
+  const style = { flexShrink: 0 };
+  if (cancelled || isRejected) return <ProhibitInset size={16} color="var(--muted-text)" style={style} />;
   switch (state) {
-    case 'approval-requested':
-      return <HourglassEmptyIcon sx={{ fontSize: 16, color: 'var(--accent-yellow)' }} />;
-    case 'approval-responded':
-      return <CircularProgress size={14} thickness={5} sx={{ color: 'var(--accent-green)' }} />;
-    case 'output-available':
-      return <CheckCircleOutlineIcon sx={{ fontSize: 16, color: 'success.main' }} />;
-    case 'output-error':
-      return <ErrorOutlineIcon sx={{ fontSize: 16, color: 'error.main' }} />;
-    case 'output-denied':
-      return <BlockIcon sx={{ fontSize: 16, color: 'var(--muted-text)' }} />;
-    case 'input-streaming':
-    case 'input-available':
-    default:
-      return <CircularProgress size={14} thickness={5} sx={{ color: 'var(--accent-yellow)' }} />;
+    case 'approval-requested': return <Hourglass size={16} color="var(--accent-yellow)" style={style} />;
+    case 'approval-responded': return <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid var(--accent-green)', borderTopColor: 'transparent', animation: 'spin 1s linear infinite', display: 'inline-block', flexShrink: 0 }} />;
+    case 'output-available': return <CheckCircle size={16} color="var(--accent-green)" style={style} />;
+    case 'output-error': return <WarningCircle size={16} color="var(--accent-red)" style={style} />;
+    case 'output-denied': return <ProhibitInset size={16} color="var(--muted-text)" style={style} />;
+    default: return <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid var(--accent-yellow)', borderTopColor: 'transparent', animation: 'spin 1s linear infinite', display: 'inline-block', flexShrink: 0 }} />;
   }
 }
 
@@ -274,8 +149,7 @@ function statusLabel(state: ToolPartState): string | null {
   switch (state) {
     case 'approval-requested': return 'awaiting approval';
     case 'approval-responded': return 'approved';
-    case 'input-streaming':
-    case 'input-available': return 'running';
+    case 'input-streaming': case 'input-available': return 'running';
     case 'output-denied': return 'denied';
     case 'output-error': return 'error';
     default: return null;
@@ -285,29 +159,15 @@ function statusLabel(state: ToolPartState): string | null {
 function statusColor(state: ToolPartState): string {
   switch (state) {
     case 'approval-requested': return 'var(--accent-yellow)';
-    case 'approval-responded': return 'var(--accent-green)';
-    case 'output-available': return 'var(--accent-green)';
+    case 'approval-responded': case 'output-available': return 'var(--accent-green)';
     case 'output-error': return 'var(--accent-red)';
     case 'output-denied': return 'var(--muted-text)';
     default: return 'var(--accent-yellow)';
   }
 }
 
-// ---------------------------------------------------------------------------
-// Inline approval UI (per-tool)
-// ---------------------------------------------------------------------------
-
-function InlineApproval({
-  toolCallId,
-  toolName,
-  input,
-  scriptLabel,
-  onResolve,
-}: {
-  toolCallId: string;
-  toolName: string;
-  input: unknown;
-  scriptLabel: string;
+function InlineApproval({ toolCallId, toolName, input, scriptLabel, onResolve }: {
+  toolCallId: string; toolName: string; input: unknown; scriptLabel: string;
   onResolve: (toolCallId: string, approved: boolean, feedback?: string) => void;
 }) {
   const [feedback, setFeedback] = useState('');
@@ -319,41 +179,27 @@ function InlineApproval({
   const handleScriptClick = useCallback(() => {
     if (toolName === 'hf_jobs' && args?.script) {
       const scriptContent = getEditedScript(toolCallId) || String(args.script);
-      setPanel(
-        { title: scriptLabel, script: { content: scriptContent, language: 'python' }, parameters: { tool_call_id: toolCallId } },
-        'script',
-        true,
-      );
-      setRightPanelOpen(true);
-      setLeftSidebarOpen(false);
+      setPanel({ title: scriptLabel, script: { content: scriptContent, language: 'python' }, parameters: { tool_call_id: toolCallId } }, 'script', true);
+      setRightPanelOpen(true); setLeftSidebarOpen(false);
     }
   }, [toolCallId, toolName, args, scriptLabel, setPanel, getEditedScript, setRightPanelOpen, setLeftSidebarOpen]);
 
   return (
-    <Box sx={{ px: 1.5, py: 1.5, borderTop: '1px solid var(--tool-border)' }}>
+    <div style={{ padding: '12px', borderTop: '1px solid var(--tool-border)' }}>
       {toolName === 'sandbox_create' && args && (() => {
         const hw = String(args.hardware || 'cpu-basic');
         const cost = costLabel(hw);
         return (
-          <Box sx={{ mb: 1.5 }}>
-            <Typography variant="body2" sx={{ color: 'var(--muted-text)', fontSize: '0.75rem', mb: 0.5 }}>
-              Create a remote dev environment on{' '}
-              <Box component="span" sx={{ fontWeight: 500, color: 'var(--text)' }}>
-                {hw}
-              </Box>
-              {cost && (
-                <Box component="span" sx={{ color: cost === 'free' ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 500 }}>
-                  {' '}({cost})
-                </Box>
-              )}
-              {!!args.private && (
-                <Box component="span" sx={{ color: 'var(--muted-text)' }}>{' (private)'}</Box>
-              )}
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'var(--muted-text)', fontSize: '0.7rem', opacity: 0.7 }}>
+          <div style={{ marginBottom: 12 }}>
+            <p style={{ color: 'var(--muted-text)', fontSize: '0.75rem', margin: '0 0 4px' }}>
+              Create a remote dev environment on <strong style={{ color: 'var(--text)' }}>{hw}</strong>
+              {cost && <span style={{ color: cost === 'free' ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 500 }}> ({cost})</span>}
+              {!!args.private && <span style={{ color: 'var(--muted-text)' }}> (private)</span>}
+            </p>
+            <p style={{ color: 'var(--muted-text)', fontSize: '0.7rem', margin: 0, opacity: 0.7 }}>
               Creates a temporary HF Space to develop and test scripts before running jobs. Takes 1-2 min to start.
-            </Typography>
-          </Box>
+            </p>
+          </div>
         );
       })()}
 
@@ -361,156 +207,59 @@ function InlineApproval({
         const hw = String(args.hardware_flavor || 'cpu-basic');
         const cost = costLabel(hw);
         return (
-        <Box sx={{ mb: 1.5 }}>
-          <Typography variant="body2" sx={{ color: 'var(--muted-text)', fontSize: '0.75rem', mb: 1 }}>
-            Execute <Box component="span" sx={{ color: 'var(--accent-yellow)', fontWeight: 500 }}>{scriptLabel.replace('Script', 'Job')}</Box> on{' '}
-            <Box component="span" sx={{ fontWeight: 500, color: 'var(--text)' }}>
-              {hw}
-            </Box>
-            {cost && (
-              <Box component="span" sx={{ color: cost === 'free' ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 500 }}>
-                {' '}({cost})
-              </Box>
+          <div style={{ marginBottom: 12 }}>
+            <p style={{ color: 'var(--muted-text)', fontSize: '0.75rem', margin: '0 0 8px' }}>
+              Execute <strong style={{ color: 'var(--accent-yellow)' }}>{scriptLabel.replace('Script', 'Job')}</strong> on{' '}
+              <strong style={{ color: 'var(--text)' }}>{hw}</strong>
+              {cost && <span style={{ color: cost === 'free' ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 500 }}> ({cost})</span>}
+              {!!args.timeout && <> for up to <strong style={{ color: 'var(--text)' }}>{String(args.timeout)}</strong></>}
+            </p>
+            {typeof args.script === 'string' && args.script && (
+              <div onClick={handleScriptClick} style={{ marginTop: 4, padding: 12, background: 'var(--code-panel-bg)', border: '1px solid var(--tool-border)', borderRadius: 8, cursor: 'pointer', transition: 'border-color 0.15s' }}>
+                <pre style={{ margin: 0, fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: '0.7rem', lineHeight: 1.5, color: 'var(--text)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                  {String(args.script).trim()}
+                </pre>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8, fontSize: '0.65rem', color: 'var(--muted-text)' }}>Click to view & edit</span>
+              </div>
             )}
-            {!!args.timeout && (
-              <> for up to <Box component="span" sx={{ fontWeight: 500, color: 'var(--text)' }}>
-                {String(args.timeout)}
-              </Box></>
-            )}
-          </Typography>
-          {typeof args.script === 'string' && args.script && (
-            <Box
-              onClick={handleScriptClick}
-              sx={{
-                mt: 0.5,
-                p: 1.5,
-                bgcolor: 'var(--code-panel-bg)',
-                border: '1px solid var(--tool-border)',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                transition: 'border-color 0.15s ease',
-                '&:hover': { borderColor: 'var(--accent-yellow)' },
-              }}
-            >
-              <Box
-                component="pre"
-                sx={{
-                  m: 0,
-                  fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                  fontSize: '0.7rem',
-                  lineHeight: 1.5,
-                  color: 'var(--text)',
-                  overflow: 'hidden',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-all',
-                }}
-              >
-                {String(args.script).trim()}
-              </Box>
-              <Typography
-                variant="caption"
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  mt: 1,
-                  fontSize: '0.65rem',
-                  color: 'var(--muted-text)',
-                  '&:hover': { color: 'var(--accent-yellow)' },
-                }}
-              >
-                Click to view & edit
-              </Typography>
-            </Box>
-          )}
-        </Box>
+          </div>
         );
       })()}
 
-      <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-        <TextField
-          fullWidth
-          size="small"
+      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+        <input
+          type="text"
           placeholder="Feedback (optional)"
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          variant="outlined"
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              bgcolor: 'var(--hover-bg)',
-              fontFamily: 'inherit',
-              fontSize: '0.8rem',
-              '& fieldset': { borderColor: 'var(--tool-border)' },
-              '&:hover fieldset': { borderColor: 'var(--border-hover)' },
-              '&.Mui-focused fieldset': { borderColor: 'var(--accent-yellow)' },
-            },
-            '& .MuiOutlinedInput-input': {
-              color: 'var(--text)',
-              '&::placeholder': { color: 'var(--muted-text)', opacity: 0.7 },
-            },
-          }}
+          style={{ flex: 1, background: 'var(--hover-bg)', border: '1px solid var(--tool-border)', borderRadius: 6, padding: '4px 8px', fontSize: '0.8rem', color: 'var(--text)', fontFamily: 'inherit', outline: 'none' }}
         />
-        <IconButton
+        <button
           onClick={() => onResolve(toolCallId, false, feedback || 'Rejected by user')}
           disabled={!feedback}
-          size="small"
-          sx={{
-            color: 'var(--accent-red)',
-            border: '1px solid var(--tool-border)',
-            borderRadius: '6px',
-            '&:hover': { bgcolor: 'rgba(224,90,79,0.1)', borderColor: 'var(--accent-red)' },
-            '&.Mui-disabled': { color: 'var(--muted-text)', opacity: 0.3 },
-          }}
+          style={{ color: 'var(--accent-red)', border: '1px solid var(--tool-border)', borderRadius: 6, padding: '4px 8px', background: 'transparent', cursor: feedback ? 'pointer' : 'not-allowed', opacity: feedback ? 1 : 0.3, display: 'flex', alignItems: 'center' }}
         >
-          <SendIcon sx={{ fontSize: 14 }} />
-        </IconButton>
-      </Box>
+          <PaperPlaneRight size={14} />
+        </button>
+      </div>
 
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        <Button
-          size="small"
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button
           onClick={() => onResolve(toolCallId, false, feedback || 'Rejected by user')}
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            border: '1px solid var(--tool-border)',
-            color: 'var(--accent-red)',
-            fontSize: '0.75rem',
-            py: 0.75,
-            borderRadius: '8px',
-            '&:hover': { bgcolor: 'rgba(220,38,38,0.05)', borderColor: 'var(--accent-red)' },
-          }}
+          style={{ flex: 1, textAlign: 'center', border: '1px solid var(--tool-border)', color: 'var(--accent-red)', fontSize: '0.75rem', padding: '6px', borderRadius: 8, background: 'transparent', cursor: 'pointer' }}
         >
           Reject
-        </Button>
-        <Button
-          size="small"
+        </button>
+        <button
           onClick={() => onResolve(toolCallId, true)}
-          sx={{
-            flex: 1,
-            textTransform: 'none',
-            border: hasEditedScript ? '1px solid var(--accent-green)' : '1px solid var(--tool-border)',
-            color: 'var(--accent-green)',
-            fontSize: '0.75rem',
-            py: 0.75,
-            borderRadius: '8px',
-            bgcolor: hasEditedScript ? 'rgba(5,150,105,0.06)' : 'transparent',
-            '&:hover': { bgcolor: 'rgba(5,150,105,0.05)', borderColor: 'var(--accent-green)' },
-          }}
+          style={{ flex: 1, textAlign: 'center', border: hasEditedScript ? '1px solid var(--accent-green)' : '1px solid var(--tool-border)', color: 'var(--accent-green)', fontSize: '0.75rem', padding: '6px', borderRadius: 8, background: hasEditedScript ? 'rgba(5,150,105,0.06)' : 'transparent', cursor: 'pointer' }}
         >
           {hasEditedScript ? 'Approve (edited)' : 'Approve'}
-        </Button>
-      </Box>
-    </Box>
+        </button>
+      </div>
+    </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 
 export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProps) {
   const { setPanel, lockPanel, getJobUrl, getEditedScript, setJobStatus, getJobStatus, setToolError, getToolError, setToolRejected, getToolRejected } = useAgentStore();
@@ -526,59 +275,31 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
   const isProcessing = useAgentStore(s => s.isProcessing);
   const { setRightPanelOpen, setLeftSidebarOpen } = useLayoutStore();
 
-  // ── Batch approval state ──────────────────────────────────────────
-  const pendingTools = useMemo(
-    () => tools.filter(t => t.state === 'approval-requested'),
-    [tools],
-  );
-
+  const pendingTools = useMemo(() => tools.filter(t => t.state === 'approval-requested'), [tools]);
   const [decisions, setDecisions] = useState<Record<string, { approved: boolean; feedback?: string }>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
-
-  // Track which toolCallIds we've already submitted so we can detect new approval rounds
   const submittedIdsRef = useRef<Set<string>>(new Set());
-
-  // ── Panel lock state (for auto-follow vs user-selected) ───────────
   const [lockedToolId, setLockedToolId] = useState<string | null>(null);
 
-  // Reset submission state when new (unseen) pending tools arrive — e.g. second approval round
   useEffect(() => {
     if (!isSubmitting || pendingTools.length === 0) return;
     const hasNewPending = pendingTools.some(t => !submittedIdsRef.current.has(t.toolCallId));
-    if (hasNewPending) {
-      submittingRef.current = false;
-      setIsSubmitting(false);
-      setDecisions({});
-    }
+    if (hasNewPending) { submittingRef.current = false; setIsSubmitting(false); setDecisions({}); }
   }, [pendingTools, isSubmitting]);
 
-  // Clean up stale decisions for tools that are no longer pending
   useEffect(() => {
     const pendingIds = new Set(pendingTools.map(t => t.toolCallId));
     const decisionIds = Object.keys(decisions);
     const hasStale = decisionIds.some(id => !pendingIds.has(id));
     if (hasStale) {
-      setDecisions(prev => {
-        const cleaned = { ...prev };
-        for (const id of decisionIds) {
-          if (!pendingIds.has(id)) delete cleaned[id];
-        }
-        return cleaned;
-      });
+      setDecisions(prev => { const cleaned = { ...prev }; for (const id of decisionIds) { if (!pendingIds.has(id)) delete cleaned[id]; } return cleaned; });
     }
   }, [pendingTools, decisions]);
 
-  // Persist error states when tools error
   useEffect(() => {
     for (const tool of tools) {
-      const currentlyHasError = tool.state === 'output-error';
-      const persistedError = getToolError(tool.toolCallId);
-
-      // Persist error state if we detect it and haven't already
-      if (currentlyHasError && !persistedError) {
-        setToolError(tool.toolCallId, true);
-      }
+      if (tool.state === 'output-error' && !getToolError(tool.toolCallId)) setToolError(tool.toolCallId, true);
     }
   }, [tools, setToolError, getToolError]);
 
@@ -588,521 +309,200 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
     const displayMap: Record<string, string> = {};
     for (let i = 0; i < hfJobs.length; i++) {
       const id = hfJobs[i].toolCallId;
-      if (hfJobs.length > 1) {
-        scriptMap[id] = `Script ${i + 1}`;
-        displayMap[id] = `hf_jobs #${i + 1}`;
-      } else {
-        scriptMap[id] = 'Script';
-        displayMap[id] = 'hf_jobs';
-      }
+      scriptMap[id] = hfJobs.length > 1 ? `Script ${i + 1}` : 'Script';
+      displayMap[id] = hfJobs.length > 1 ? `hf_jobs #${i + 1}` : 'hf_jobs';
     }
-    // Pretty name for research tool
-    for (const t of tools) {
-      if (t.toolName === 'research') {
-        displayMap[t.toolCallId] = 'research';
-      }
-    }
+    for (const t of tools) { if (t.toolName === 'research') displayMap[t.toolCallId] = 'research'; }
     return { scriptLabelMap: scriptMap, toolDisplayMap: displayMap };
   }, [tools]);
 
-  // ── Send all decisions as a single batch ──────────────────────────
-  const sendBatch = useCallback(
-    async (batch: Record<string, { approved: boolean; feedback?: string }>) => {
-      if (submittingRef.current) return;
-      submittingRef.current = true;
-      setIsSubmitting(true);
-
-      const approvals = Object.entries(batch).map(([toolCallId, d]) => {
-        const editedScript = d.approved ? (getEditedScript(toolCallId) ?? null) : null;
-        if (editedScript) {
-          logger.log(`Sending edited script for ${toolCallId} (${editedScript.length} chars)`);
-        }
-        // Mark tool as rejected if not approved
-        if (!d.approved) {
-          setToolRejected(toolCallId, true);
-        }
-        return {
-          tool_call_id: toolCallId,
-          approved: d.approved,
-          feedback: d.approved ? null : (d.feedback || 'Rejected by user'),
-          edited_script: editedScript,
-        };
-      });
-
-      const ok = await approveTools(approvals);
-      if (ok) {
-        // Track which tool IDs were submitted so we can detect new approval rounds
-        for (const a of approvals) submittedIdsRef.current.add(a.tool_call_id);
-        lockPanel();
-      } else {
-        logger.error('Batch approval failed');
-        submittingRef.current = false;
-        setIsSubmitting(false);
-      }
-    },
-    [approveTools, lockPanel, getEditedScript, setToolRejected],
-  );
-
-  const handleApproveAll = useCallback(() => {
-    const batch: Record<string, { approved: boolean }> = {};
-    for (const t of pendingTools) batch[t.toolCallId] = { approved: true };
-    sendBatch(batch);
-  }, [pendingTools, sendBatch]);
-
-  const handleRejectAll = useCallback(() => {
-    const batch: Record<string, { approved: boolean }> = {};
-    for (const t of pendingTools) batch[t.toolCallId] = { approved: false };
-    sendBatch(batch);
-  }, [pendingTools, sendBatch]);
-
-  const handleIndividualDecision = useCallback(
-    (toolCallId: string, approved: boolean, feedback?: string) => {
-      setDecisions(prev => {
-        const next = { ...prev, [toolCallId]: { approved, feedback } };
-        if (pendingTools.every(t => next[t.toolCallId])) {
-          queueMicrotask(() => sendBatch(next));
-        }
-        return next;
-      });
-    },
-    [pendingTools, sendBatch],
-  );
-
-  const undoDecision = useCallback((toolCallId: string) => {
-    setDecisions(prev => {
-      const next = { ...prev };
-      delete next[toolCallId];
-      return next;
+  const sendBatch = useCallback(async (batch: Record<string, { approved: boolean; feedback?: string }>) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true; setIsSubmitting(true);
+    const approvals = Object.entries(batch).map(([toolCallId, d]) => {
+      const editedScript = d.approved ? (getEditedScript(toolCallId) ?? null) : null;
+      if (editedScript) logger.log(`Sending edited script for ${toolCallId} (${editedScript.length} chars)`);
+      if (!d.approved) setToolRejected(toolCallId, true);
+      return { tool_call_id: toolCallId, approved: d.approved, feedback: d.approved ? null : (d.feedback || 'Rejected by user'), edited_script: editedScript };
     });
-  }, []);
+    const ok = await approveTools(approvals);
+    if (ok) { for (const a of approvals) submittedIdsRef.current.add(a.tool_call_id); lockPanel(); }
+    else { logger.error('Batch approval failed'); submittingRef.current = false; setIsSubmitting(false); }
+  }, [approveTools, lockPanel, getEditedScript, setToolRejected]);
 
-  // ── Show tool panel (shared logic) ────────────────────────────────
-  const showToolPanel = useCallback(
-    (tool: DynamicToolPart) => {
-      const args = tool.input as Record<string, unknown> | undefined;
-      const displayName = toolDisplayMap[tool.toolCallId] || tool.toolName;
+  const handleApproveAll = useCallback(() => { const batch: Record<string, { approved: boolean }> = {}; for (const t of pendingTools) batch[t.toolCallId] = { approved: true }; sendBatch(batch); }, [pendingTools, sendBatch]);
+  const handleRejectAll = useCallback(() => { const batch: Record<string, { approved: boolean }> = {}; for (const t of pendingTools) batch[t.toolCallId] = { approved: false }; sendBatch(batch); }, [pendingTools, sendBatch]);
+  const handleIndividualDecision = useCallback((toolCallId: string, approved: boolean, feedback?: string) => {
+    setDecisions(prev => { const next = { ...prev, [toolCallId]: { approved, feedback } }; if (pendingTools.every(t => next[t.toolCallId])) { queueMicrotask(() => sendBatch(next)); } return next; });
+  }, [pendingTools, sendBatch]);
+  const undoDecision = useCallback((toolCallId: string) => { setDecisions(prev => { const next = { ...prev }; delete next[toolCallId]; return next; }); }, []);
 
-      if (tool.toolName === 'hf_jobs' && args?.script) {
-        const jobOutput = tool.output ?? (tool.state === 'output-error' ? (tool as Record<string, unknown>).errorText : undefined);
-        const hasOutput = (tool.state === 'output-available' || tool.state === 'output-error') && jobOutput;
-        const scriptContent = getEditedScript(tool.toolCallId) || String(args.script);
-        setPanel(
-          {
-            title: displayName,
-            script: { content: scriptContent, language: 'python' },
-            ...(hasOutput ? { output: { content: String(jobOutput), language: 'markdown' } } : {}),
-            parameters: { tool_call_id: tool.toolCallId },
-          },
-          hasOutput ? 'output' : 'script',
-        );
-        setRightPanelOpen(true);
-        setLeftSidebarOpen(false);
-        return;
-      }
+  const showToolPanel = useCallback((tool: DynamicToolPart) => {
+    const args = tool.input as Record<string, unknown> | undefined;
+    const displayName = toolDisplayMap[tool.toolCallId] || tool.toolName;
+    if (tool.toolName === 'hf_jobs' && args?.script) {
+      const jobOutput = tool.output ?? (tool.state === 'output-error' ? (tool as Record<string, unknown>).errorText : undefined);
+      const hasOutput = (tool.state === 'output-available' || tool.state === 'output-error') && jobOutput;
+      const scriptContent = getEditedScript(tool.toolCallId) || String(args.script);
+      setPanel({ title: displayName, script: { content: scriptContent, language: 'python' }, ...(hasOutput ? { output: { content: String(jobOutput), language: 'markdown' } } : {}), parameters: { tool_call_id: tool.toolCallId } }, hasOutput ? 'output' : 'script');
+      setRightPanelOpen(true); setLeftSidebarOpen(false); return;
+    }
+    const inputSection = args ? { content: JSON.stringify(args, null, 2), language: 'json' } : undefined;
+    const outputText = tool.output ?? (tool.state === 'output-error' ? (tool as Record<string, unknown>).errorText : undefined);
+    const hasCompleted = tool.state === 'output-available' || tool.state === 'output-error' || tool.state === 'output-denied';
+    if (outputText) {
+      let language = 'text';
+      const content = String(outputText);
+      if (content.trim().startsWith('{') || content.trim().startsWith('[')) language = 'json';
+      else if (content.includes('```')) language = 'markdown';
+      setPanel({ title: displayName, output: { content, language }, input: inputSection }, 'output'); setRightPanelOpen(true);
+    } else if (tool.state === 'output-error') {
+      setPanel({ title: displayName, output: { content: `Tool \`${tool.toolName}\` returned an error with no output message.`, language: 'markdown' }, input: inputSection }, 'output'); setRightPanelOpen(true);
+    } else if (hasCompleted && args) {
+      setPanel({ title: displayName, output: { content: JSON.stringify(args, null, 2), language: 'json' }, input: inputSection }, 'output'); setRightPanelOpen(true);
+    } else if (args) {
+      const msgs = ['Crunching numbers and herding tensors...', 'Teaching the model some new tricks...', 'Consulting the GPU oracle...', 'Wrangling data into submission...', 'Brewing a fresh batch of predictions...', 'Negotiating with the transformer heads...', 'Polishing the attention weights...', 'Aligning the embedding stars...'];
+      setPanel({ title: displayName, output: { content: msgs[Math.floor(Math.random() * msgs.length)], language: 'text' }, input: inputSection }, 'output'); setRightPanelOpen(true);
+    }
+  }, [toolDisplayMap, setPanel, getEditedScript, setRightPanelOpen, setLeftSidebarOpen]);
 
-      const inputSection = args ? { content: JSON.stringify(args, null, 2), language: 'json' } : undefined;
+  const handleClick = useCallback((tool: DynamicToolPart) => {
+    if (lockedToolId === tool.toolCallId) { setLockedToolId(null); return; }
+    setLockedToolId(tool.toolCallId); showToolPanel(tool);
+  }, [lockedToolId, showToolPanel]);
 
-      const outputText = tool.output ?? (tool.state === 'output-error' ? (tool as Record<string, unknown>).errorText : undefined);
-
-      const hasCompleted = tool.state === 'output-available' || tool.state === 'output-error' || tool.state === 'output-denied';
-
-      if (outputText) {
-        // Tool has output - show it (regardless of state)
-        let language = 'text';
-        const content = String(outputText);
-        if (content.trim().startsWith('{') || content.trim().startsWith('[')) language = 'json';
-        else if (content.includes('```')) language = 'markdown';
-
-        setPanel({ title: displayName, output: { content, language }, input: inputSection }, 'output');
-        setRightPanelOpen(true);
-      } else if (tool.state === 'output-error') {
-        const content = `Tool \`${tool.toolName}\` returned an error with no output message.`;
-        setPanel({ title: displayName, output: { content, language: 'markdown' }, input: inputSection }, 'output');
-        setRightPanelOpen(true);
-      } else if (hasCompleted && args) {
-        // Tool completed but has no output - show input as fallback
-        setPanel({ title: displayName, output: { content: JSON.stringify(args, null, 2), language: 'json' }, input: inputSection }, 'output');
-        setRightPanelOpen(true);
-      } else if (args) {
-        const runningMessages = [
-          'Crunching numbers and herding tensors...',
-          'Teaching the model some new tricks...',
-          'Consulting the GPU oracle...',
-          'Wrangling data into submission...',
-          'Brewing a fresh batch of predictions...',
-          'Negotiating with the transformer heads...',
-          'Polishing the attention weights...',
-          'Aligning the embedding stars...',
-        ];
-        const funMsg = runningMessages[Math.floor(Math.random() * runningMessages.length)];
-        setPanel({ title: displayName, output: { content: funMsg, language: 'text' }, input: inputSection }, 'output');
-        setRightPanelOpen(true);
-      }
-    },
-    [toolDisplayMap, setPanel, getEditedScript, setRightPanelOpen, setLeftSidebarOpen],
-  );
-
-  // ── Panel click handler ───────────────────────────────────────────
-  const handleClick = useCallback(
-    (tool: DynamicToolPart) => {
-      // Toggle lock: if clicking the same tool that's already locked, unlock it
-      if (lockedToolId === tool.toolCallId) {
-        setLockedToolId(null);
-        return;
-      }
-
-      // Lock this tool
-      setLockedToolId(tool.toolCallId);
-
-      // Show the panel
-      showToolPanel(tool);
-    },
-    [lockedToolId, showToolPanel],
-  );
-
-  // ── Auto-follow currently active tool when not locked ─────────────
   const activeToolIdRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (lockedToolId !== null) return; // User has locked a tool, don't auto-follow
-
-    // Find the currently running tool (latest tool that's in progress)
-    const runningTool = tools.slice().reverse().find(t =>
-      t.state === 'input-available' ||
-      t.state === 'input-streaming' ||
-      t.state === 'approval-responded'
-    );
-
-    if (runningTool) {
-      // Track this as the active tool and show its panel
-      activeToolIdRef.current = runningTool.toolCallId;
-      showToolPanel(runningTool);
-    } else if (activeToolIdRef.current) {
-      // No running tool, but we were following one - check if it completed
+    if (lockedToolId !== null) return;
+    const runningTool = tools.slice().reverse().find(t => t.state === 'input-available' || t.state === 'input-streaming' || t.state === 'approval-responded');
+    if (runningTool) { activeToolIdRef.current = runningTool.toolCallId; showToolPanel(runningTool); }
+    else if (activeToolIdRef.current) {
       const completedTool = tools.find(t => t.toolCallId === activeToolIdRef.current);
-      if (completedTool && (completedTool.state === 'output-available' || completedTool.state === 'output-error')) {
-        // The tool we were following has completed - update its panel
-        showToolPanel(completedTool);
-      }
+      if (completedTool && (completedTool.state === 'output-available' || completedTool.state === 'output-error')) showToolPanel(completedTool);
     }
   }, [tools, lockedToolId, showToolPanel]);
 
-  // ── Parse hf_jobs metadata from output ────────────────────────────
   function parseJobMeta(output: unknown): { jobUrl?: string; jobStatus?: string } {
     if (typeof output !== 'string') return {};
     const urlMatch = output.match(/\*\*View at:\*\*\s*(https:\/\/[^\s\n]+)/);
     const statusMatch = output.match(/\*\*Final Status:\*\*\s*([^\n]+)/);
-    return {
-      jobUrl: urlMatch?.[1],
-      jobStatus: statusMatch?.[1]?.trim(),
-    };
+    return { jobUrl: urlMatch?.[1], jobStatus: statusMatch?.[1]?.trim() };
   }
 
-  // ── Render ────────────────────────────────────────────────────────
   const decidedCount = pendingTools.filter(t => decisions[t.toolCallId]).length;
 
   return (
-    <Box
-      sx={{
-        borderRadius: 2,
-        border: '1px solid var(--tool-border)',
-        bgcolor: 'var(--tool-bg)',
-        overflow: 'hidden',
-        my: 1,
-      }}
-    >
-      {/* Batch approval header — hidden once user starts deciding individually */}
+    <div style={{ borderRadius: 8, border: '1px solid var(--tool-border)', background: 'var(--tool-bg)', overflow: 'hidden', margin: '8px 0' }}>
       {pendingTools.length > 1 && !isSubmitting && decidedCount === 0 && (
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            px: 1.5,
-            py: 1,
-            borderBottom: '1px solid var(--tool-border)',
-          }}
-        >
-          <Typography
-            variant="body2"
-            sx={{ fontSize: '0.72rem', color: 'var(--muted-text)', mr: 'auto', whiteSpace: 'nowrap' }}
-          >
-            {`${pendingTools.length} tool${pendingTools.length > 1 ? 's' : ''} pending`}
-          </Typography>
-          <Button
-            size="small"
-            onClick={handleRejectAll}
-            sx={{
-              textTransform: 'none',
-              color: 'var(--accent-red)',
-              border: '1px solid var(--tool-border)',
-              fontSize: '0.72rem',
-              py: 0.5,
-              px: 1.5,
-              borderRadius: '8px',
-              '&:hover': { bgcolor: 'rgba(220,38,38,0.05)', borderColor: 'var(--accent-red)' },
-            }}
-          >
-            Reject all
-          </Button>
-          <Button
-            size="small"
-            onClick={handleApproveAll}
-            sx={{
-              textTransform: 'none',
-              color: 'var(--accent-green)',
-              border: '1px solid var(--accent-green)',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              py: 0.5,
-              px: 1.5,
-              borderRadius: '8px',
-              '&:hover': { bgcolor: 'rgba(5,150,105,0.08)' },
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--tool-border)' }}>
+          <span style={{ fontSize: '0.72rem', color: 'var(--muted-text)', marginRight: 'auto', whiteSpace: 'nowrap' }}>
+            {pendingTools.length} tools pending
+          </span>
+          <button onClick={handleRejectAll} style={{ color: 'var(--accent-red)', border: '1px solid var(--tool-border)', fontSize: '0.72rem', padding: '4px 12px', borderRadius: 8, background: 'transparent', cursor: 'pointer' }}>Reject all</button>
+          <button onClick={handleApproveAll} style={{ color: 'var(--accent-green)', border: '1px solid var(--accent-green)', fontSize: '0.72rem', fontWeight: 600, padding: '4px 12px', borderRadius: 8, background: 'transparent', cursor: 'pointer' }}>
             Approve all{pendingTools.length > 1 ? ` (${pendingTools.length})` : ''}
-          </Button>
-        </Box>
+          </button>
+        </div>
       )}
 
-      {/* Tool list */}
-      <Stack divider={<Box sx={{ borderBottom: '1px solid var(--tool-border)' }} />}>
-        {tools.map((tool) => {
+      <div>
+        {tools.map((tool, toolIdx) => {
           const state = tool.state;
           const isPending = state === 'approval-requested';
-          const clickable =
-            state === 'output-available' ||
-            state === 'output-error' ||
-            !!tool.input ||
-            (!isProcessing && (state === 'input-available' || state === 'input-streaming'));
+          const clickable = state === 'output-available' || state === 'output-error' || !!tool.input || (!isProcessing && (state === 'input-available' || state === 'input-streaming'));
           const localDecision = decisions[tool.toolCallId];
-
           const cancelled = isCancelledTool(tool);
-          const currentlyHasError = state === 'output-error';
           const persistedError = getToolError(tool.toolCallId);
           const persistedRejection = getToolRejected(tool.toolCallId);
-
-          // Stale in-progress tools after page reload: treat as completed
           const stale = !isProcessing && (state === 'input-available' || state === 'input-streaming');
-          const displayState = stale ? 'output-available'
-            : isPending && localDecision
-              ? (localDecision.approved ? 'input-available' : 'output-denied')
-              : state;
+          const displayState = stale ? 'output-available' : isPending && localDecision ? (localDecision.approved ? 'input-available' : 'output-denied') : state;
           const isRejected = displayState === 'output-denied' || persistedRejection;
-          const hasError = (persistedError || currentlyHasError) && !isRejected;
-          const label = cancelled ? 'cancelled'
-            : isRejected ? 'rejected'
-            : hasError ? 'error'
-            : statusLabel(displayState as ToolPartState);
+          const hasError = (persistedError || state === 'output-error') && !isRejected;
+          const label = cancelled ? 'cancelled' : isRejected ? 'rejected' : hasError ? 'error' : statusLabel(displayState as ToolPartState);
 
-          // Parse job metadata from hf_jobs output and store
           const jobUrlFromStore = tool.toolName === 'hf_jobs' ? getJobUrl(tool.toolCallId) : undefined;
           const jobStatusFromStore = tool.toolName === 'hf_jobs' ? getJobStatus(tool.toolCallId) : undefined;
+          const jobMetaFromOutput = tool.toolName === 'hf_jobs' && (tool.output || (tool as Record<string, unknown>).errorText) ? parseJobMeta(tool.output ?? (tool as Record<string, unknown>).errorText) : {};
+          if (tool.toolName === 'hf_jobs' && jobMetaFromOutput.jobStatus && !jobStatusFromStore) setJobStatus(tool.toolCallId, jobMetaFromOutput.jobStatus);
+          const jobMeta = { jobUrl: jobUrlFromStore || jobMetaFromOutput.jobUrl, jobStatus: jobStatusFromStore || jobMetaFromOutput.jobStatus };
 
-          const jobMetaFromOutput = tool.toolName === 'hf_jobs' && (tool.output || (tool as Record<string, unknown>).errorText)
-            ? parseJobMeta(tool.output ?? (tool as Record<string, unknown>).errorText)
-            : {};
-
-          // Store job status if we just parsed it and don't have it stored yet
-          if (tool.toolName === 'hf_jobs' && jobMetaFromOutput.jobStatus && !jobStatusFromStore) {
-            setJobStatus(tool.toolCallId, jobMetaFromOutput.jobStatus);
-          }
-
-          // Combine job URL and status from store (persisted) with output metadata (freshly parsed)
-          // Prefer stored values to ensure they persist across renders
-          const jobMeta = {
-            jobUrl: jobUrlFromStore || jobMetaFromOutput.jobUrl,
-            jobStatus: jobStatusFromStore || jobMetaFromOutput.jobStatus,
-          };
+          const jobFailed = jobMeta.jobStatus && ['ERROR', 'FAILED', 'CANCELLED'].includes(jobMeta.jobStatus);
+          const jobCompleted = jobMeta.jobStatus === 'COMPLETED';
 
           return (
-            <Box key={tool.toolCallId}>
-              {/* Main tool row */}
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
+            <div key={tool.toolCallId} style={{ borderTop: toolIdx > 0 ? '1px solid var(--tool-border)' : undefined }}>
+              <div
                 onClick={() => !isPending && handleClick(tool)}
-                sx={{
-                  px: 1.5,
-                  py: 1,
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
                   cursor: isPending ? 'default' : clickable ? 'pointer' : 'default',
-                  transition: 'background-color 0.15s',
-                  bgcolor: lockedToolId === tool.toolCallId ? 'var(--hover-bg)' : 'transparent',
+                  background: lockedToolId === tool.toolCallId ? 'var(--hover-bg)' : 'transparent',
                   borderLeft: lockedToolId === tool.toolCallId ? '3px solid var(--accent-yellow)' : '3px solid transparent',
-                  '&:hover': clickable && !isPending ? { bgcolor: 'var(--hover-bg)' } : {},
+                  transition: 'background-color 0.15s',
                 }}
               >
                 <StatusIcon
                   cancelled={cancelled}
                   isRejected={isRejected}
-                  state={
-                    hasError
-                      ? 'output-error'
-                      : ((tool.toolName === 'hf_jobs' && jobMeta.jobStatus && ['ERROR', 'FAILED', 'CANCELLED'].includes(jobMeta.jobStatus))
-                        ? 'output-error'
-                        : displayState as ToolPartState)
-                  }
+                  state={hasError ? 'output-error' : (tool.toolName === 'hf_jobs' && jobFailed ? 'output-error' : displayState as ToolPartState)}
                 />
 
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    color: 'var(--text)',
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
+                <span style={{ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontWeight: 600, fontSize: '0.78rem', color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {toolDisplayMap[tool.toolCallId] || tool.toolName}
-                </Typography>
+                </span>
 
-                {/* Status chip (non hf_jobs, or hf_jobs without final status) */}
                 {(() => {
-                  // Research tool: override chip label with live stats (but not if cancelled/done)
                   const researchDone = cancelled || state === 'output-available' || state === 'output-error' || state === 'output-denied';
-                  const researchLabel = tool.toolName === 'research' && !researchDone
-                    ? researchChipLabel(researchStats, liveElapsed)
-                    : (tool.toolName === 'research' && researchDone && researchStats.finalElapsed !== null)
-                      ? researchChipLabel({ ...researchStats, startedAt: null }, null)
-                      : null;
+                  const researchLabel = tool.toolName === 'research' && !researchDone ? researchChipLabel(researchStats, liveElapsed) : (tool.toolName === 'research' && researchDone && researchStats.finalElapsed !== null) ? researchChipLabel({ ...researchStats, startedAt: null }, null) : null;
                   const chipLabel = researchLabel || label;
                   if (!chipLabel || (tool.toolName === 'hf_jobs' && jobMeta.jobStatus)) return null;
-
+                  const chipBg = (cancelled || isRejected) ? 'var(--hover-bg)' : hasError ? 'rgba(220,38,38,0.08)' : (researchLabel && displayState === 'output-available') ? 'rgba(5,150,105,0.08)' : 'var(--accent-yellow-weak)';
+                  const chipColor = (cancelled || isRejected) ? 'var(--muted-text)' : hasError ? 'var(--accent-red)' : statusColor(displayState as ToolPartState);
                   return (
-                    <Chip
-                      label={chipLabel}
-                      size="small"
-                      sx={{
-                        height: 20,
-                        fontSize: '0.65rem',
-                        fontWeight: 600,
-                        bgcolor: (cancelled || isRejected) ? 'var(--hover-bg)'
-                          : hasError ? 'rgba(220,38,38,0.08)'
-                          : (researchLabel && displayState === 'output-available') ? 'rgba(5,150,105,0.08)'
-                          : 'var(--accent-yellow-weak)',
-                        color: (cancelled || isRejected) ? 'var(--muted-text)'
-                          : hasError ? 'var(--accent-red)'
-                          : statusColor(displayState as ToolPartState),
-                        letterSpacing: '0.03em',
-                      }}
-                    />
+                    <span style={{ padding: '2px 6px', borderRadius: 10, fontSize: '0.65rem', fontWeight: 600, background: chipBg, color: chipColor, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+                      {chipLabel}
+                    </span>
                   );
                 })()}
 
-                {/* HF Jobs: final status chip from job metadata */}
                 {tool.toolName === 'hf_jobs' && jobMeta.jobStatus && (
-                  <Chip
-                    label={jobMeta.jobStatus}
-                    size="small"
-                    sx={{
-                      height: 20,
-                      fontSize: '0.65rem',
-                      fontWeight: 600,
-                      bgcolor: jobMeta.jobStatus === 'COMPLETED'
-                        ? 'rgba(47,204,113,0.12)'
-                        : ['ERROR', 'FAILED', 'CANCELLED'].includes(jobMeta.jobStatus!)
-                          ? 'rgba(224,90,79,0.12)'
-                          : 'rgba(255,193,59,0.12)',
-                      color: jobMeta.jobStatus === 'COMPLETED'
-                        ? 'var(--accent-green)'
-                        : ['ERROR', 'FAILED', 'CANCELLED'].includes(jobMeta.jobStatus!)
-                          ? 'var(--accent-red)'
-                          : 'var(--accent-yellow)',
-                      letterSpacing: '0.03em',
-                    }}
-                  />
+                  <span style={{ padding: '2px 6px', borderRadius: 10, fontSize: '0.65rem', fontWeight: 600, background: jobCompleted ? 'rgba(47,204,113,0.12)' : jobFailed ? 'rgba(224,90,79,0.12)' : 'rgba(255,193,59,0.12)', color: jobCompleted ? 'var(--accent-green)' : jobFailed ? 'var(--accent-red)' : 'var(--accent-yellow)', letterSpacing: '0.03em' }}>
+                    {jobMeta.jobStatus}
+                  </span>
                 )}
 
-                {/* View on HF link — single place, shown whenever URL is available */}
                 {tool.toolName === 'hf_jobs' && jobMeta.jobUrl && (
-                  <Link
-                    href={jobMeta.jobUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 0.5,
-                      color: 'var(--accent-yellow)',
-                      fontSize: '0.68rem',
-                      textDecoration: 'none',
-                      ml: 0.5,
-                      '&:hover': { textDecoration: 'underline' },
-                    }}
-                  >
-                    <LaunchIcon sx={{ fontSize: 12 }} />
+                  <a href={jobMeta.jobUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent-yellow)', fontSize: '0.68rem', textDecoration: 'none', marginLeft: 4 }}>
+                    <ArrowSquareOut size={12} />
                     View on HF
-                  </Link>
+                  </a>
                 )}
 
-                {clickable && !isPending && (
-                  <OpenInNewIcon sx={{ fontSize: 14, color: 'var(--muted-text)', opacity: 0.6 }} />
-                )}
-              </Stack>
+                {clickable && !isPending && <ArrowSquareOut size={14} style={{ color: 'var(--muted-text)', opacity: 0.6, flexShrink: 0 }} />}
+              </div>
 
-              {/* Research sub-agent rolling steps (visible only while running) */}
               {tool.toolName === 'research' && !cancelled && state !== 'output-available' && state !== 'output-error' && state !== 'output-denied' && (
-                <ResearchSteps
-                  steps={researchSteps}
-                  isRunning={researchStats.startedAt !== null}
-                />
+                <ResearchSteps steps={researchSteps} isRunning={researchStats.startedAt !== null} />
               )}
 
-              {/* Per-tool approval: undecided */}
               {isPending && !localDecision && !isSubmitting && (
-                <InlineApproval
-                  toolCallId={tool.toolCallId}
-                  toolName={tool.toolName}
-                  input={tool.input}
-                  scriptLabel={scriptLabelMap[tool.toolCallId] || 'Script'}
-                  onResolve={handleIndividualDecision}
-                />
+                <InlineApproval toolCallId={tool.toolCallId} toolName={tool.toolName} input={tool.input} scriptLabel={scriptLabelMap[tool.toolCallId] || 'Script'} onResolve={handleIndividualDecision} />
               )}
 
-              {/* Per-tool approval: locally decided (undo available) */}
               {isPending && localDecision && !isSubmitting && (
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    px: 1.5,
-                    py: 0.75,
-                    borderTop: '1px solid var(--tool-border)',
-                  }}
-                >
-                  <Typography variant="body2" sx={{ fontSize: '0.72rem', color: 'var(--muted-text)' }}>
-                    {localDecision.approved
-                      ? 'Marked for approval'
-                      : `Marked for rejection${localDecision.feedback ? `: ${localDecision.feedback}` : ''}`}
-                  </Typography>
-                  <Button
-                    size="small"
-                    onClick={() => undoDecision(tool.toolCallId)}
-                    sx={{
-                      textTransform: 'none',
-                      fontSize: '0.7rem',
-                      color: 'var(--muted-text)',
-                      minWidth: 'auto',
-                      px: 1,
-                      '&:hover': { color: 'var(--text)' },
-                    }}
-                  >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', borderTop: '1px solid var(--tool-border)' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--muted-text)' }}>
+                    {localDecision.approved ? 'Marked for approval' : `Marked for rejection${localDecision.feedback ? `: ${localDecision.feedback}` : ''}`}
+                  </span>
+                  <button onClick={() => undoDecision(tool.toolCallId)} style={{ fontSize: '0.7rem', color: 'var(--muted-text)', background: 'transparent', border: 'none', cursor: 'pointer', padding: '0 4px' }}>
                     Undo
-                  </Button>
-                </Box>
+                  </button>
+                </div>
               )}
-            </Box>
+            </div>
           );
         })}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   );
 }

@@ -1097,7 +1097,7 @@ async def headless_main(
 
 
 def _run_copilot_command(sub: str) -> None:
-    """Implement `ml-intern copilot {login,logout,status}`.
+    """Implement `cast copilot {login,logout,status}`.
 
     Imported lazily so that ``import agent.main`` does not pull in the
     ``requests``-based provider module unless the user actually invokes
@@ -1149,7 +1149,7 @@ def _run_copilot_command(sub: str) -> None:
 
 
 def cli():
-    """Entry point for the ml-intern CLI command."""
+    """Entry point for the cast CLI command."""
     import logging as _logging
     import warnings
 
@@ -1160,7 +1160,7 @@ def cli():
     # Suppress whoosh invalid escape sequence warnings (third-party, unfixed upstream)
     warnings.filterwarnings("ignore", category=SyntaxWarning, module="whoosh")
 
-    parser = argparse.ArgumentParser(description="Hugging Face Agent CLI")
+    parser = argparse.ArgumentParser(description="cast — ML research agent CLI")
     parser.add_argument(
         "prompt", nargs="?", default=None, help="Run headlessly with this prompt"
     )
@@ -1179,7 +1179,7 @@ def cli():
         help="Disable token streaming (use non-streaming LLM calls)",
     )
 
-    # Subcommands (e.g. `ml-intern copilot login`) are handled before the main
+    # Subcommands (e.g. `cast copilot login`) are handled before the main
     # parser so they don't conflict with the optional positional ``prompt``.
     import sys as _sys
 
@@ -1187,7 +1187,7 @@ def cli():
         sub = _sys.argv[2] if len(_sys.argv) >= 3 else "status"
         if sub not in {"login", "logout", "status"}:
             print(f"Unknown subcommand: copilot {sub}")
-            print("Usage: ml-intern copilot {login|logout|status}")
+            print("Usage: cast copilot {login|logout|status}")
             _sys.exit(2)
         _run_copilot_command(sub)
         return
