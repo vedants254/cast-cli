@@ -6,6 +6,7 @@ Uses individual file uploads to avoid race conditions.
 """
 
 import json
+import logging
 import os
 import sys
 from datetime import datetime
@@ -36,7 +37,7 @@ def upload_session_as_file(
     try:
         from huggingface_hub import HfApi
     except ImportError:
-        print("Error: huggingface_hub library not available", file=sys.stderr)
+        logging.getLogger(__name__).error("huggingface_hub library not available")
         return False
 
     try:
@@ -145,7 +146,7 @@ def upload_session_as_file(
         return False  # max_retries=0 or loop exhausted without returning
 
     except Exception as e:
-        print(f"Error uploading session: {e}", file=sys.stderr)
+        logging.getLogger(__name__).error("Error uploading session: %s", e)
         return False
 
 

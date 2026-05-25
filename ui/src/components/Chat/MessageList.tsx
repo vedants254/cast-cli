@@ -25,11 +25,19 @@ function WelcomeGreeting() {
   const greeting = firstName ? `${getGreeting()}, ${firstName}` : getGreeting();
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center py-16 gap-2">
-      <p style={{ fontSize: '1.4rem', color: 'var(--text)', fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>
+    <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ paddingBottom: 80 }}>
+      <h1 style={{
+        fontFamily: '"Nippo", sans-serif',
+        fontSize: 'clamp(1.8rem, 4vw, 2.4rem)',
+        color: 'var(--heading-text, var(--text))',
+        fontWeight: 700,
+        letterSpacing: '-0.03em',
+        margin: 0,
+        lineHeight: 1.15,
+      }}>
         {greeting}
-      </p>
-      <p style={{ color: 'var(--muted-text)', fontSize: '0.88rem', margin: 0 }}>
+      </h1>
+      <p style={{ color: 'var(--muted-text)', fontSize: '0.9rem', margin: 0, fontWeight: 400 }}>
         What would you like to build today?
       </p>
     </div>

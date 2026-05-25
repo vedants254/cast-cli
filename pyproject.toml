@@ -37,6 +37,8 @@ dependencies = [
     "opentelemetry-instrumentation-fastapi>=0.41b0",
     # Modal compute backend (sandboxes, jobs, asgi deployment)
     "modal>=0.66",
+    "greenlet>=3.5.1",
+    "structlog>=25.5.0",
 ]
 
 [project.optional-dependencies]

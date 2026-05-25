@@ -14,7 +14,7 @@ const PROVIDER_COLORS: Record<string, string> = {
   anthropic: '#D97757',
   huggingface: '#FFD21E',
   openrouter: '#6366F1',
-  claude_sdk: '#0D9488',
+  claude_sdk: '#71717A',
 };
 
 const FALLBACK_MODELS: ModelOption[] = [
@@ -120,24 +120,23 @@ export default function ChatInput({
   const hasInput = input.trim().length > 0;
 
   return (
-    <div style={{ paddingBottom: 24, paddingTop: 12, position: 'relative', zIndex: 10 }}>
+    <div style={{ paddingBottom: 20, paddingTop: 8, position: 'relative', zIndex: 10 }}>
       <style>{`
-        .composer:focus-within { border-color: var(--accent) !important; box-shadow: var(--focus) !important; }
-        .composer textarea::placeholder { color: var(--muted-text); opacity: 0.7; }
+        .composer:focus-within { border-color: var(--border-hover) !important; box-shadow: var(--focus) !important; }
+        .composer textarea::placeholder { color: var(--muted-text); opacity: 0.5; }
       `}</style>
       <div style={{ maxWidth: 840, margin: '0 auto', width: '100%', padding: '0 8px' }}>
         <div
           className="composer"
           style={{
             display: 'flex',
-            gap: 10,
+            gap: 8,
             alignItems: 'flex-end',
             backgroundColor: 'var(--composer-bg)',
-            borderRadius: 12,
-            padding: '12px 14px',
-            border: '1px solid var(--border)',
-            boxShadow: 'var(--shadow-1)',
-            transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+            borderRadius: 10,
+            padding: '10px 12px',
+            border: '1.5px solid var(--border-hover)',
+            transition: 'box-shadow 0.15s ease, border-color 0.15s ease',
           }}
         >
           <textarea
@@ -155,10 +154,10 @@ export default function ChatInput({
               outline: 'none',
               resize: 'none',
               color: 'var(--text)',
-              fontSize: '0.92rem',
+              fontSize: '0.875rem',
               fontFamily: 'inherit',
-              lineHeight: 1.55,
-              minHeight: 40,
+              lineHeight: 1.5,
+              minHeight: 36,
               maxHeight: 160,
               padding: 0,
               overflow: 'hidden',
@@ -168,7 +167,7 @@ export default function ChatInput({
             <button
               onClick={onStop}
               style={{
-                flexShrink: 0, padding: 8, borderRadius: 8,
+                flexShrink: 0, padding: 7, borderRadius: 7,
                 border: 'none', background: 'none', cursor: 'pointer',
                 color: 'var(--muted-text)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -177,30 +176,30 @@ export default function ChatInput({
             >
               <span style={{
                 position: 'absolute',
-                width: 24, height: 24,
+                width: 22, height: 22,
                 border: '2px solid transparent',
                 borderTopColor: 'var(--accent)',
                 borderRadius: '50%',
                 animation: 'spin 0.8s linear infinite',
               }} />
-              <Square size={14} />
+              <Square size={12} />
             </button>
           ) : (
             <button
               onClick={handleSend}
               disabled={disabled || !hasInput}
               style={{
-                flexShrink: 0, padding: 8, borderRadius: 8,
+                flexShrink: 0, width: 30, height: 30, borderRadius: 7,
                 border: 'none',
                 cursor: (hasInput && !disabled) ? 'pointer' : 'default',
                 backgroundColor: hasInput ? 'var(--accent)' : 'transparent',
                 color: hasInput ? '#fff' : 'var(--muted-text)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 transition: 'all 0.15s',
-                opacity: (!hasInput || disabled) ? 0.3 : 1,
+                opacity: (!hasInput || disabled) ? 0.25 : 1,
               }}
             >
-              <ArrowUp size={18} />
+              <ArrowUp size={16} />
             </button>
           )}
         </div>
@@ -211,18 +210,18 @@ export default function ChatInput({
             onClick={() => setMenuOpen((o) => !o)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              marginTop: 8, gap: 5,
-              opacity: 0.55, cursor: 'pointer', transition: 'opacity 0.15s',
+              marginTop: 6, gap: 5,
+              opacity: 0.7, cursor: 'pointer', transition: 'opacity 0.15s',
             }}
             onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.55')}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.7')}
           >
             <div style={{
-              width: 13, height: 13, borderRadius: 2, flexShrink: 0,
+              width: 7, height: 7, borderRadius: 2, flexShrink: 0,
               backgroundColor: PROVIDER_COLORS[selectedModel?.provider] || 'var(--muted-text)',
             }} />
-            <span style={{ fontSize: '0.68rem', color: 'var(--muted-text)', fontWeight: 500 }}>{selectedModel?.label}</span>
-            <CaretDown size={13} style={{ color: 'var(--muted-text)' }} />
+            <span style={{ fontSize: '0.7rem', color: 'var(--muted-text)', fontWeight: 500 }}>{selectedModel?.label}</span>
+            <CaretDown size={12} style={{ color: 'var(--muted-text)' }} />
           </div>
 
           {menuOpen && (
@@ -231,15 +230,16 @@ export default function ChatInput({
               bottom: '100%',
               left: '50%',
               transform: 'translateX(-50%)',
-              marginBottom: 8,
+              marginBottom: 6,
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
               boxShadow: 'var(--shadow-2)',
-              borderRadius: 10,
-              minWidth: 260,
-              maxHeight: 320,
+              borderRadius: 8,
+              minWidth: 240,
+              maxHeight: 300,
               overflowY: 'auto',
               zIndex: 100,
+              padding: 4,
             }}>
               {models.map((model) => {
                 const isSelected = selectedModelId === model.id;
@@ -249,35 +249,30 @@ export default function ChatInput({
                     onClick={() => handleSelectModel(model)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 8,
-                      padding: '10px 16px', cursor: 'pointer',
+                      padding: '8px 12px', cursor: 'pointer', borderRadius: 6,
                       backgroundColor: isSelected ? 'var(--accent-weak)' : 'transparent',
-                      transition: 'background-color 0.12s',
+                      transition: 'background-color 0.1s',
                     }}
                     onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--hover-bg)'; }}
-                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = isSelected ? 'var(--accent-weak)' : 'transparent'; }}
                   >
                     <div style={{
-                      width: 22, height: 22, borderRadius: 4, flexShrink: 0,
+                      width: 8, height: 8, borderRadius: 2, flexShrink: 0,
                       backgroundColor: PROVIDER_COLORS[model.provider] || 'var(--muted-text)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#fff', fontSize: '0.65rem', fontWeight: 700,
-                    }}>
-                      {model.provider[0]?.toUpperCase()}
-                    </div>
+                    }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text)' }}>{model.label}</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text)' }}>{model.label}</span>
                         {model.recommended && (
                           <span style={{
-                            fontSize: '0.62rem', fontWeight: 600,
+                            fontSize: '0.58rem', fontWeight: 600,
                             backgroundColor: 'var(--accent-weak)', color: 'var(--accent)',
-                            padding: '1px 6px', borderRadius: 4,
+                            padding: '1px 5px', borderRadius: 3,
                           }}>
                             Default
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--muted-text)' }}>{model.provider}</div>
                     </div>
                   </div>
                 );

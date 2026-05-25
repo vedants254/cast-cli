@@ -9,6 +9,7 @@ Supports two modes:
 import argparse
 import asyncio
 import json
+import logging
 import os
 import sys
 import time
@@ -17,6 +18,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 import litellm
+
+_logger = logging.getLogger(__name__)
 from prompt_toolkit import PromptSession
 
 from agent.config import load_config
@@ -395,7 +398,7 @@ async def event_listener(
                         try:
                             arguments = json.loads(arguments)
                         except json.JSONDecodeError:
-                            print(f"Warning: Failed to parse arguments for {tool_name}")
+                            _logger.warning("Failed to parse arguments for %s", tool_name)
                             arguments = {}
 
                     operation = arguments.get("operation", "")
@@ -651,7 +654,7 @@ async def event_listener(
         except asyncio.CancelledError:
             break
         except Exception as e:
-            print(f"Event listener error: {e}")
+            _logger.error("Event listener error: %s", e)
 
 
 async def get_user_input(prompt_session: PromptSession) -> str:
@@ -939,7 +942,7 @@ async def headless_main(
         )
         sys.exit(1)
 
-    print(f"HF token loaded", file=sys.stderr)
+    _logger.info("HF token loaded")
 
     config_path = Path(__file__).parent.parent / "configs" / "main_agent_config.json"
     config = load_config(str(config_path))
@@ -951,10 +954,9 @@ async def headless_main(
     if max_iterations is not None:
         config.max_iterations = max_iterations
 
-    print(f"Model: {config.model_name}", file=sys.stderr)
-    print(f"Max iterations: {config.max_iterations}", file=sys.stderr)
-    print(f"Prompt: {prompt}", file=sys.stderr)
-    print("---", file=sys.stderr)
+    _logger.info("Model: %s", config.model_name)
+    _logger.info("Max iterations: %s", config.max_iterations)
+    _logger.info("Prompt: %s", prompt)
 
     submission_queue: asyncio.Queue = asyncio.Queue()
     event_queue: asyncio.Queue = asyncio.Queue()

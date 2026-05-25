@@ -53,13 +53,12 @@ export default function AssistantMessage({ message, isStreaming = false, approve
   return (
     <div style={{ minWidth: 0 }}>
       {/* Header row */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-        <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--accent)', flexShrink: 0, marginTop: 3, display: 'inline-block' }} />
-        <span style={{ fontWeight: 600, fontSize: '0.72rem', color: 'var(--muted-text)', letterSpacing: '0.02em' }}>
-          Assistant
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 600, fontSize: '0.75rem', color: 'var(--muted-text)', letterSpacing: '0.02em' }}>
+          cast
         </span>
         {timeStr && (
-          <span style={{ color: 'var(--muted-text)', fontSize: '0.68rem', opacity: 0.7 }}>{timeStr}</span>
+          <span style={{ color: 'var(--muted-text)', fontSize: '0.65rem', opacity: 0.5 }}>{timeStr}</span>
         )}
       </div>
 
@@ -67,11 +66,10 @@ export default function AssistantMessage({ message, isStreaming = false, approve
       <div style={{
         maxWidth: '85%',
         backgroundColor: 'var(--surface)',
-        borderRadius: '10px',
-        borderTopLeftRadius: '3px',
-        padding: '12px 20px',
+        borderRadius: '8px',
+        borderTopLeftRadius: '2px',
+        padding: '12px 18px',
         border: '1px solid var(--border)',
-        boxShadow: 'var(--shadow-1)',
       }}>
         {groups.map((group, i) => {
           if (group.kind === 'text' && group.text) {

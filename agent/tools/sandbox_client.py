@@ -37,6 +37,7 @@ Tools: bash, read, write, edit, upload
 from __future__ import annotations
 
 import io
+import logging
 import sys
 import time
 import uuid
@@ -45,6 +46,8 @@ from typing import Any, Callable
 
 import httpx
 from huggingface_hub import CommitOperationAdd, HfApi
+
+_logger = logging.getLogger(__name__)
 
 TEMPLATE_SPACE = "burtenshaw/sandbox"
 HARDWARE_OPTIONS = [
@@ -685,10 +688,10 @@ class Sandbox:
                 f"This Sandbox did not create {self.space_id}. "
                 f"Use self._hf_api.delete_repo() directly if you're sure."
             )
-        print(f"Deleting sandbox: {self.space_id}...")
+        _logger.info("Deleting sandbox: %s", self.space_id)
         self._hf_api.delete_repo(self.space_id, repo_type="space")
         self._client.close()
-        print("Deleted.")
+        _logger.info("Sandbox deleted: %s", self.space_id)
 
     def pause(self):
         """Pause the Space (stops billing, preserves state)."""
@@ -717,7 +720,7 @@ class Sandbox:
             try:
                 self.delete()
             except Exception as e:
-                print(f"Warning: failed to delete sandbox: {e}", file=sys.stderr)
+                _logger.warning("Failed to delete sandbox: %s", e)
         self._client.close()
 
     # ── HTTP plumbing ─────────────────────────────────────────────

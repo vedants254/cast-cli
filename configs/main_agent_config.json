@@ -1,5 +1,5 @@
 {
-  "model_name": "copilot/claude-opus-4.7",
+  "model_name": "anthropic/claude-opus-4-6",
   "save_sessions": true,
   "session_dataset_repo": "cast/sessions",
   "yolo_mode": false,
@@ -15,7 +15,7 @@
       "command": "npx",
       "args": ["-y", "exa-mcp-server"],
       "env": {
-        "EXA_API_KEY": "${EXA_API_KEY}"
+        "EXA_API_KEY": "${EXA_API_KEY:-}"
       }
     }
   },

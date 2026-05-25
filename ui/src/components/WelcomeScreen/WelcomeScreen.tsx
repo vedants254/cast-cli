@@ -6,7 +6,7 @@ import { apiFetch } from '@/utils/api';
 import { isInIframe, triggerLogin } from '@/hooks/useAuth';
 import { useOrgMembership } from '@/hooks/useOrgMembership';
 
-const ACCENT = '#0D9488';
+const ACCENT = 'var(--accent)';
 const ORG_JOIN_URL =
   'https://huggingface.co/organizations/ml-agent-explorers/share/GzPMJUivoFPlfkvFtIqEouZKSytatKQSZT';
 
@@ -177,18 +177,18 @@ export default function WelcomeScreen() {
       backgroundColor: 'var(--bg)', padding: '48px 16px',
     }}>
       {/* Brand mark */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24 }}>
-        <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: ACCENT }} />
-        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
+      <div style={{ marginBottom: 16 }}>
+        <span style={{ fontFamily: '"Nippo", sans-serif', fontSize: '1rem', fontWeight: 700, color: 'var(--muted-text)', letterSpacing: '-0.02em' }}>
           cast
         </span>
       </div>
 
       {/* Headline */}
       <h1 style={{
+        fontFamily: '"Nippo", sans-serif',
         fontWeight: 700, color: 'var(--text)',
-        letterSpacing: '-0.03em', fontSize: 'clamp(1.8rem, 5vw, 2.6rem)',
-        textAlign: 'center', lineHeight: 1.15, margin: '0 0 12px',
+        letterSpacing: '-0.03em', fontSize: 'clamp(2rem, 5vw, 3rem)',
+        textAlign: 'center', lineHeight: 1.1, margin: '0 0 12px',
       }}>
         Your ML research assistant
       </h1>

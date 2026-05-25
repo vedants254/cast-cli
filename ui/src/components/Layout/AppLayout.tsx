@@ -31,17 +31,20 @@ function Toast({ open, onClose, children, position = 'bottom', variant = 'warnin
   variant?: 'warning' | 'error';
 }) {
   if (!open) return null;
-  const bg = variant === 'error' ? 'var(--accent-red)' : '#b45309';
-  const posStyle = position === 'top' ? { top: 16 } : { bottom: 16 };
+  const bg = variant === 'error'
+    ? 'rgba(220, 38, 38, 0.95)'
+    : 'rgba(180, 83, 9, 0.95)';
+  const posStyle = position === 'top' ? { top: 12 } : { bottom: 12 };
   return (
     <div style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)', ...posStyle,
-      backgroundColor: bg, color: '#fff', borderRadius: 8, padding: '10px 16px',
-      fontSize: '0.82rem', display: 'flex', alignItems: 'flex-start', gap: 12,
-      boxShadow: 'var(--shadow-2)', zIndex: 9999, maxWidth: 480,
+      backgroundColor: bg, color: '#fff', borderRadius: 6, padding: '8px 14px',
+      fontSize: '0.78rem', display: 'flex', alignItems: 'flex-start', gap: 10,
+      boxShadow: '0 4px 20px rgba(0,0,0,0.25)', zIndex: 9999, maxWidth: 420,
+      backdropFilter: 'blur(8px)',
     }}>
       <div style={{ flex: 1 }}>{children}</div>
-      <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, opacity: 0.8, fontSize: 18, lineHeight: 1 }}>×</button>
+      <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, opacity: 0.7, fontSize: 16, lineHeight: 1 }}>×</button>
     </div>
   );
 }
@@ -134,11 +137,19 @@ export default function AppLayout() {
   }, [isMobile, setLeftSidebarOpen]);
 
   const llmErrorTitle = llmHealthError
-    ? llmHealthError.errorType === 'credits' ? 'API Credits Exhausted'
-      : llmHealthError.errorType === 'auth' ? 'Invalid API Key'
-      : llmHealthError.errorType === 'rate_limit' ? 'Rate Limited'
-      : llmHealthError.errorType === 'network' ? 'LLM Provider Unreachable'
-      : 'LLM Error'
+    ? llmHealthError.errorType === 'credits' ? 'API credits exhausted'
+      : llmHealthError.errorType === 'auth' ? 'Invalid API key'
+      : llmHealthError.errorType === 'rate_limit' ? 'Rate limited'
+      : llmHealthError.errorType === 'network' ? 'Provider unreachable'
+      : 'LLM not connected'
+    : '';
+
+  const llmErrorDescription = llmHealthError
+    ? llmHealthError.errorType === 'credits' ? 'Your API account has run out of credits. Add billing or switch providers.'
+      : llmHealthError.errorType === 'auth' ? 'The API key is invalid or expired. Check your environment variables.'
+      : llmHealthError.errorType === 'rate_limit' ? 'Too many requests. Wait a moment and try again.'
+      : llmHealthError.errorType === 'network' ? 'Cannot reach the LLM provider. Check your network connection.'
+      : 'Unable to connect to the configured model. Check your API key and model settings.'
     : '';
 
   if (!hasAnySessions) {
@@ -190,8 +201,8 @@ export default function AppLayout() {
       <div style={{ flexGrow: 1, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
         {/* Top bar */}
         <div style={{
-          height: isMobile ? 52 : 56,
-          padding: isMobile ? '0 8px' : '0 16px',
+          height: 48,
+          padding: '0 12px',
           display: 'flex',
           alignItems: 'center',
           borderBottom: '1px solid var(--border)',
@@ -201,39 +212,37 @@ export default function AppLayout() {
         }}>
           <button
             onClick={toggleLeftSidebar}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 6, color: 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
+              display: 'flex', alignItems: 'center',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
           >
             {isLeftSidebarOpen && !isMobile ? <CaretLeft size={18} /> : <List size={18} />}
           </button>
 
-          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent)', flexShrink: 0 }} />
-            <span style={{ fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.02em', fontSize: isMobile ? '0.9rem' : '0.95rem' }}>
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.04em', fontSize: '1.35rem' }}>
               cast
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <button
-              onClick={toggleTheme}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 6, color: 'var(--muted-text)', display: 'flex', alignItems: 'center' }}
-            >
-              {themeMode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-
-            {user?.picture ? (
-              <img src={user.picture} alt={user.username || 'User'} style={{ width: 28, height: 28, borderRadius: '50%', marginLeft: 4, objectFit: 'cover' }} />
-            ) : user?.username ? (
-              <div style={{
-                width: 28, height: 28, borderRadius: '50%', marginLeft: 4,
-                backgroundColor: 'var(--accent)', color: '#fff',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '0.75rem', fontWeight: 700,
-              }}>
-                {user.username[0].toUpperCase()}
-              </div>
-            ) : null}
-          </div>
+          <button
+            onClick={toggleTheme}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
+              display: 'flex', alignItems: 'center',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
+          >
+            {themeMode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         </div>
 
         {/* Chat + Code Panel */}
@@ -311,10 +320,10 @@ export default function AppLayout() {
 
       <Toast open={!!llmHealthError} onClose={() => setLlmHealthError(null)} position="top" variant="error">
         <div>
-          <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 2 }}>{llmErrorTitle}</div>
+          <div style={{ fontWeight: 600, fontSize: '0.8rem', marginBottom: 2 }}>{llmErrorTitle}</div>
           {llmHealthError && (
-            <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>
-              {llmHealthError.model} — {llmHealthError.error.slice(0, 150)}
+            <div style={{ fontSize: '0.72rem', opacity: 0.85, lineHeight: 1.4 }}>
+              {llmErrorDescription}
             </div>
           )}
         </div>

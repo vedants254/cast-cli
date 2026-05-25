@@ -94,13 +94,12 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg)' }}>
       {/* Header */}
-      <div style={{ padding: '20px 16px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
-        <div style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: 'var(--accent)', flexShrink: 0 }} />
-        <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text)', letterSpacing: '-0.01em' }}>cast</span>
+      <div style={{ padding: '20px 16px 6px' }}>
+        <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, fontSize: '1.1rem', color: 'var(--text)', letterSpacing: '-0.04em' }}>cast</span>
       </div>
 
-      <div style={{ padding: '0 16px 8px' }}>
-        <span style={{ color: 'var(--muted-text)', fontSize: '0.65rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+      <div style={{ padding: '4px 16px 8px' }}>
+        <span style={{ color: 'var(--muted-text)', fontSize: '0.62rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
           Sessions
         </span>
       </div>
@@ -152,25 +151,24 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  padding: '7px 12px',
-                  marginBottom: 2,
-                  borderRadius: 8,
+                  padding: '6px 10px',
+                  marginBottom: 1,
+                  borderRadius: 6,
                   cursor: 'pointer',
-                  transition: 'background-color 0.12s ease',
+                  transition: 'background-color 0.1s ease',
                   backgroundColor: isSelected ? 'var(--hover-bg)' : 'transparent',
-                  borderLeft: isSelected ? '2px solid var(--accent)' : '2px solid transparent',
                 }}
                 onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--hover-bg)'; }}
                 onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{
-                    fontWeight: isSelected ? 600 : 400, color: 'var(--text)', fontSize: '0.84rem',
+                    fontWeight: isSelected ? 500 : 400, color: 'var(--text)', fontSize: '0.8rem',
                     lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                   }}>
                     {session.title.startsWith('Chat ') ? `Session ${String(num).padStart(2, '0')}` : session.title}
                   </div>
-                  <div style={{ color: 'var(--muted-text)', fontSize: '0.65rem', lineHeight: 1.2 }}>
+                  <div style={{ color: 'var(--muted-text)', fontSize: '0.62rem', lineHeight: 1.2, opacity: 0.7 }}>
                     {formatTime(session.createdAt)}
                   </div>
                 </div>
@@ -202,18 +200,18 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
       </div>
 
       <div style={{ borderTop: '1px solid var(--border)', opacity: 0.5 }} />
-      <div style={{ padding: 12, flexShrink: 0 }}>
+      <div style={{ padding: '8px 10px', flexShrink: 0 }}>
         <button
           onClick={handleNewSession}
           disabled={isCreatingSession}
           style={{
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-            width: '100%', padding: '8px 12px',
-            border: 'none', borderRadius: 8,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+            width: '100%', padding: '7px 12px',
+            border: 'none', borderRadius: 6,
             backgroundColor: 'var(--accent)', color: '#fff',
-            fontSize: '0.82rem', fontWeight: 600,
+            fontSize: '0.78rem', fontWeight: 500,
             cursor: isCreatingSession ? 'not-allowed' : 'pointer',
-            transition: 'all 0.12s ease',
+            transition: 'opacity 0.12s ease',
             opacity: isCreatingSession ? 0.5 : 1,
           }}
         >
