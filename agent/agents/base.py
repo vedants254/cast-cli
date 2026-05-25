@@ -3,6 +3,7 @@
 import json
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar
 
 from litellm import Message
@@ -13,6 +14,9 @@ from agent.core.doom_loop import check_for_doom_loop
 from agent.core.session import Event, Session
 
 logger = logging.getLogger(__name__)
+
+_RULES_PATH = Path(__file__).parent.parent / "prompts" / "agent_rules.md"
+_AGENT_RULES = _RULES_PATH.read_text() if _RULES_PATH.exists() else ""
 
 
 @dataclass
@@ -99,8 +103,9 @@ class BaseSubAgent:
     async def run(
         self, task_packet: TaskPacket, session: Session
     ) -> AgentReport:
+        system_prompt = f"{_AGENT_RULES}\n\n{self.config.system_prompt}" if _AGENT_RULES else self.config.system_prompt
         messages: list[Message] = [
-            Message(role="system", content=self.config.system_prompt),
+            Message(role="system", content=system_prompt),
         ]
 
         user_content = f"Task: {task_packet.task}"

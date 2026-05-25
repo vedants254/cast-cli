@@ -79,8 +79,10 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173",  # Vite dev server
+        "http://localhost:5176",  # Vite dev server
+        "http://localhost:5173",
         "http://localhost:3000",
+        "http://127.0.0.1:5176",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:3000",
     ],

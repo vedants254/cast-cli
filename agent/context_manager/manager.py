@@ -142,9 +142,13 @@ class ContextManager:
 
         from agent.agents.prompts.orchestrator import ORCHESTRATOR_PROMPT_ADDITION
 
+        rules_path = Path(__file__).parent.parent / "prompts" / "agent_rules.md"
+        agent_rules = rules_path.read_text() if rules_path.exists() else ""
+
         return (
             f"{static_prompt}"
             f"{ORCHESTRATOR_PROMPT_ADDITION}\n\n"
+            f"{agent_rules}\n\n"
             f"[Session context: Date={current_date}, Time={current_time}, "
             f"Timezone={current_timezone}, User={hf_user_info}, "
             f"Tools={len(tool_specs)}]"
