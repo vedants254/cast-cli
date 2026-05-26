@@ -8,8 +8,10 @@ import asyncio
 import json
 import logging
 import os
+import time
 from typing import Any
 
+import structlog
 from dependencies import get_current_user
 from fastapi import (
     APIRouter,
@@ -33,7 +35,7 @@ from session_manager import MAX_SESSIONS, SessionCapacityError, session_manager
 from agent.backends.litellm_backend import _resolve_hf_router_params
 from agent.backends.router import sdk_active
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/api", tags=["agent"])
 
@@ -257,8 +259,10 @@ async def create_session(
             user_id=user["user_id"], hf_token=hf_token
         )
     except SessionCapacityError as e:
+        logger.warning("session.capacity_exceeded", user=user.get("username"), error=str(e))
         raise HTTPException(status_code=503, detail=str(e))
 
+    logger.info("session.created", session_id=session_id, user=user.get("username"))
     return SessionResponse(session_id=session_id, ready=True)
 
 
@@ -297,6 +301,7 @@ async def submit_input(
 ) -> dict:
     """Submit user input to a session. Only accessible by the session owner."""
     _check_session_access(request.session_id, user)
+    logger.info("user.submit", session_id=request.session_id, text_len=len(request.text))
     success = await session_manager.submit_user_input(request.session_id, request.text)
     if not success:
         raise HTTPException(status_code=404, detail="Session not found or inactive")
@@ -360,8 +365,10 @@ async def chat_sse(
                 }
                 for a in approvals
             ]
+            logger.info("chat.approval", session_id=session_id, count=len(formatted))
             success = await session_manager.submit_approval(session_id, formatted)
         elif text is not None:
+            logger.info("chat.user_input", session_id=session_id, text_len=len(text))
             success = await session_manager.submit_user_input(session_id, text)
         else:
             broadcaster.unsubscribe(sub_id)
@@ -398,10 +405,22 @@ def _sse_response(broadcaster, event_queue, sub_id) -> StreamingResponse:
                         event_queue.get(), timeout=_SSE_KEEPALIVE_SECONDS
                     )
                 except asyncio.TimeoutError:
-                    # SSE comment — ignored by parsers, keeps connection alive
                     yield ": keepalive\n\n"
                     continue
                 event_type = msg.get("event_type", "")
+                data = msg.get("data", {})
+
+                if event_type == "tool_call":
+                    logger.info("sse.tool_call", tool=data.get("tool"), tool_call_id=data.get("tool_call_id"))
+                elif event_type == "tool_output":
+                    logger.info("sse.tool_output", tool=data.get("tool"), success=data.get("success"), output_len=len(str(data.get("output", ""))))
+                elif event_type == "assistant_delta":
+                    pass
+                elif event_type in _TERMINAL_EVENTS:
+                    logger.info("sse.terminal", sse_event=event_type)
+                elif event_type not in ("assistant_stream_end",):
+                    logger.info("sse.event", sse_event=event_type)
+
                 yield f"data: {json.dumps(msg)}\n\n"
                 if event_type in _TERMINAL_EVENTS:
                     break

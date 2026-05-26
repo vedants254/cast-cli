@@ -171,26 +171,36 @@ export default function AppLayout() {
       {/* Desktop sidebar */}
       {!isMobile && (
         <div style={{
-          width: isLeftSidebarOpen ? DRAWER_WIDTH : 0,
+          width: DRAWER_WIDTH,
           flexShrink: 0,
-          transition: 'width 0.2s',
+          marginLeft: isLeftSidebarOpen ? 0 : -DRAWER_WIDTH,
+          transition: 'margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           overflow: 'hidden',
-          borderRight: isLeftSidebarOpen ? '1px solid var(--border)' : 'none',
+          borderRight: '1px solid var(--border)',
         }}>
           {sidebar}
         </div>
       )}
 
       {/* Mobile sidebar overlay */}
-      {isMobile && isLeftSidebarOpen && (
+      {isMobile && (
         <>
           <div
             onClick={() => setLeftSidebarOpen(false)}
-            style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(2px)', zIndex: 1200 }}
+            style={{
+              position: 'fixed', inset: 0,
+              backgroundColor: isLeftSidebarOpen ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0)',
+              backdropFilter: isLeftSidebarOpen ? 'blur(2px)' : 'none',
+              zIndex: 1200,
+              pointerEvents: isLeftSidebarOpen ? 'auto' : 'none',
+              transition: 'background-color 0.25s ease, backdrop-filter 0.25s ease',
+            }}
           />
           <div style={{
             position: 'fixed', top: 0, left: 0, bottom: 0, width: DRAWER_WIDTH,
             zIndex: 1201, boxShadow: 'var(--shadow-2)',
+            transform: isLeftSidebarOpen ? 'translateX(0)' : 'translateX(-100%)',
+            transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           }}>
             {sidebar}
           </div>

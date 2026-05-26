@@ -3,11 +3,14 @@
 import asyncio
 import logging
 import os
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
+
+import structlog
 
 from agent.config import load_config
 from agent.core.agent_loop import process_submission
@@ -43,7 +46,7 @@ class Submission:
     operation: Operation
 
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 async def _persist_session(session_id: str, user_id: str, model: str) -> None:
@@ -236,13 +239,12 @@ class SessionManager:
                 tool_router=tool_router,
                 hf_token=hf_token,
             )
-            t1 = _time.monotonic()
-            logger.info(f"Session initialized in {t1 - t0:.2f}s")
+            elapsed = _time.monotonic() - t0
+            logger.info("session.initialized", session_id=session_id, elapsed_s=round(elapsed, 2), model=self.config.model_name, tool_count=len(tool_router.get_tool_specs_for_llm()))
             return tool_router, session
 
         tool_router, session = await asyncio.to_thread(_create_session_sync)
 
-        # Create wrapper
         agent_session = AgentSession(
             session_id=session_id,
             session=session,
@@ -255,14 +257,13 @@ class SessionManager:
         async with self._lock:
             self.sessions[session_id] = agent_session
 
-        # Start the agent loop task
         task = asyncio.create_task(
             self._run_session(session_id, submission_queue, event_queue, tool_router)
         )
         agent_session.task = task
 
         asyncio.create_task(_persist_session(session_id, user_id, self.config.model_name))
-        logger.info(f"Created session {session_id} for user {user_id}")
+        logger.info("session.created", session_id=session_id, user=user_id, active_sessions=self.active_session_count)
         return session_id
 
     @staticmethod
@@ -305,26 +306,30 @@ class SessionManager:
 
                 while session.is_running:
                     try:
-                        # Wait for submission with timeout to allow checking is_running
                         submission = await asyncio.wait_for(
                             submission_queue.get(), timeout=1.0
                         )
                         agent_session.is_processing = True
+                        op_type = submission.operation.op_type.value if hasattr(submission.operation.op_type, "value") else str(submission.operation.op_type)
+                        logger.info("agent.submission_start", session_id=session_id, op_type=op_type, submission_id=submission.id)
+                        t0 = time.monotonic()
                         try:
                             should_continue = await process_submission(
                                 session, submission
                             )
                         finally:
+                            elapsed = time.monotonic() - t0
                             agent_session.is_processing = False
+                            logger.info("agent.submission_done", session_id=session_id, op_type=op_type, elapsed_s=round(elapsed, 2), context_items=len(session.context_manager.items))
                         if not should_continue:
                             break
                     except asyncio.TimeoutError:
                         continue
                     except asyncio.CancelledError:
-                        logger.info(f"Session {session_id} cancelled")
+                        logger.info("session.cancelled", session_id=session_id)
                         break
                     except Exception as e:
-                        logger.error(f"Error in session {session_id}: {e}")
+                        logger.error("session.error", session_id=session_id, error=str(e), exc_info=True)
                         await session.send_event(
                             Event(event_type="error", data={"error": str(e)})
                         )
@@ -342,7 +347,7 @@ class SessionManager:
                 if session_id in self.sessions:
                     self.sessions[session_id].is_active = False
 
-            logger.info(f"Session {session_id} ended")
+            logger.info("session.ended", session_id=session_id)
 
     async def submit(self, session_id: str, operation: Operation) -> bool:
         """Submit an operation to a session."""

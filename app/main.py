@@ -21,7 +21,7 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 # Structured logging — JSON to stdout + file, LOG_LEVEL env var
 import structlog
 
-_log_level = getattr(logging, os.environ.get("LOG_LEVEL", "WARNING").upper(), logging.WARNING)
+_log_level = getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO)
 
 _logs_dir = Path(__file__).parent.parent / "logs"
 _logs_dir.mkdir(exist_ok=True)

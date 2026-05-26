@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from contextlib import contextmanager
 from typing import Generator
 
@@ -20,6 +21,8 @@ if os.environ.get("LITELLM_DEBUG", "").lower() in ("1", "true", "yes"):
     import litellm as _litellm
 
     _litellm._turn_on_debug()
+
+import structlog
 
 from agent.backends.litellm_backend import _friendly_error_message
 from agent.backends.router import get_backend
@@ -47,7 +50,7 @@ def _maybe_span(name: str, **attrs: str) -> Generator[None, None, None]:
     else:
         yield
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 ToolCall = ChatCompletionMessageToolCall
 
@@ -307,14 +310,18 @@ class Handlers:
             tools = session.tool_router.get_tool_specs_for_llm()
             try:
                 # ── Call the LLM via router (LiteLLM or Claude Agent SDK) ──
+                logger.info("llm.call_start", model=session.config.model_name, iteration=iteration, message_count=len(messages), tool_count=len(tools))
+                _t0 = time.monotonic()
                 with _maybe_span("llm.call", model=session.config.model_name):
                     _call_llm = get_backend(session.config.model_name)
                     llm_result = await _call_llm(session, messages, tools)
+                _llm_elapsed = time.monotonic() - _t0
 
                 content = llm_result.content
                 tool_calls_acc = llm_result.tool_calls_acc
                 token_count = llm_result.token_count
                 finish_reason = llm_result.finish_reason
+                logger.info("llm.call_done", model=session.config.model_name, elapsed_s=round(_llm_elapsed, 2), tokens=token_count, finish_reason=finish_reason, tool_calls=len(tool_calls_acc), response_len=len(content or ""))
 
                 # If output was truncated, all tool call args are garbage.
                 # Inject a system hint so the LLM retries with smaller content.
@@ -561,8 +568,8 @@ class Handlers:
                     cancel_task.cancel()
                     results = gather_task.result()
 
-                    # 4. Record results and send outputs (order preserved)
                     for tc, tool_name, tool_args, output, success in results:
+                        logger.info("tool.result", tool=tool_name, tool_call_id=tc.id, success=success, output_len=len(output))
                         tool_msg = Message(
                             role="tool",
                             content=output,
@@ -649,6 +656,7 @@ class Handlers:
                 error_msg = _friendly_error_message(e) or (
                     str(e) + "\n" + traceback.format_exc()
                 )
+                logger.error("agent.turn_error", iteration=iteration, error=str(e), error_type=type(e).__name__)
 
                 await session.send_event(
                     Event(
@@ -662,6 +670,7 @@ class Handlers:
         if session.is_cancelled:
             await _cleanup_on_cancel(session)
             await session.send_event(Event(event_type="interrupted"))
+            logger.info("agent.turn_interrupted", iterations=iteration)
         elif not errored:
             await session.send_event(
                 Event(
@@ -669,8 +678,8 @@ class Handlers:
                     data={"history_size": len(session.context_manager.items)},
                 )
             )
+            logger.info("agent.turn_complete", iterations=iteration, history_size=len(session.context_manager.items), response_len=len(final_response or ""))
 
-        # Increment turn counter and check for auto-save
         session.increment_turn()
         await session.auto_save_if_needed()
 

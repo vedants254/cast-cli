@@ -16,7 +16,7 @@ export const DialogOverlay = React.forwardRef<
   <RadixDialog.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/30 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+      'fixed inset-0 z-[9000] bg-black/30 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className,
     )}
     {...props}
@@ -33,7 +33,7 @@ export const DialogContent = React.forwardRef<
     <RadixDialog.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
+        'fixed left-1/2 top-1/2 z-[9001] -translate-x-1/2 -translate-y-1/2',
         'bg-[var(--surface)] border border-[var(--border)] rounded-[12px] shadow-[var(--shadow-2)]',
         'w-full max-w-[340px] mx-4',
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
