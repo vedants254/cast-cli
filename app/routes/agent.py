@@ -10,7 +10,7 @@ import os
 from typing import Any
 
 import structlog
-from dependencies import get_current_user
+from app.dependencies import get_current_user
 from fastapi import (
     APIRouter,
     Depends,
@@ -19,7 +19,7 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 from litellm import acompletion
-from models import (
+from app.models import (
     ApprovalRequest,
     HealthResponse,
     LLMHealthResponse,
@@ -30,10 +30,9 @@ from models import (
     SubmitRequest,
     TruncateRequest,
 )
-from session_manager import MAX_SESSIONS, SessionCapacityError, session_manager
+from app.session_manager import MAX_SESSIONS, SessionCapacityError, session_manager
 
 from agent.backends.litellm_backend import _resolve_hf_router_params
-from agent.backends.router import sdk_active
 
 logger = structlog.get_logger(__name__)
 
@@ -41,10 +40,22 @@ router = APIRouter(prefix="/api", tags=["agent"])
 
 AVAILABLE_MODELS: list[dict[str, Any]] = [
     {
+        "id": "claude_code/claude-opus-4-6",
+        "label": "Claude Code Opus",
+        "provider": "claude_code",
+        "recommended": True,
+        "sdk": True,
+    },
+    {
+        "id": "claude_code/claude-sonnet-4-6",
+        "label": "Claude Code Sonnet",
+        "provider": "claude_code",
+        "sdk": True,
+    },
+    {
         "id": "anthropic/claude-opus-4-6",
         "label": "Claude Opus 4.6",
         "provider": "anthropic",
-        "recommended": True,
     },
     {
         "id": "anthropic/claude-sonnet-4-6",
@@ -55,7 +66,6 @@ AVAILABLE_MODELS: list[dict[str, Any]] = [
         "id": "huggingface/fireworks-ai/MiniMaxAI/MiniMax-M2.5",
         "label": "MiniMax M2.5",
         "provider": "huggingface",
-        "recommended": True,
     },
     {
         "id": "huggingface/novita/moonshotai/kimi-k2.5",
@@ -165,18 +175,9 @@ async def llm_health_check() -> LLMHealthResponse:
 @router.get("/config/model")
 async def get_model() -> dict:
     """Get current model and available models. No auth required."""
-    is_sdk = sdk_active()
-    models = []
-    for m in AVAILABLE_MODELS:
-        entry = dict(m)
-        if is_sdk and entry.get("provider") == "anthropic":
-            entry["label"] = entry["label"] + " (via Claude Code)"
-            entry["sdk"] = True
-        models.append(entry)
     return {
         "current": session_manager.config.model_name,
-        "available": models,
-        "sdk_active": is_sdk,
+        "available": AVAILABLE_MODELS,
     }
 
 

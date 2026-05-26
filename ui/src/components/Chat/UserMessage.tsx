@@ -25,7 +25,7 @@ export default function UserMessage({ message }: UserMessageProps) {
         borderRadius: '20px',
         padding: '10px 18px',
       }}>
-        <p style={{ fontSize: '0.875rem', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
+        <p style={{ fontSize: '1rem', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
           {text}
         </p>
       </div>

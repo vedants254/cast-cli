@@ -24,7 +24,7 @@ _async_session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
 async def init_db() -> None:
     """Create all tables. Must be awaited once in the app lifespan before use."""
     # Import models so SQLModel metadata is populated before create_all.
-    import models_db  # noqa: F401
+    import app.models_db  # noqa: F401
 
     async with _engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)

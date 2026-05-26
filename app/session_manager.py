@@ -17,8 +17,8 @@ from agent.core.session import Event, OpType, Session
 from agent.core.tools import ToolRouter
 
 try:
-    from db import get_db
-    from models_db import SessionRecord
+    from app.db import get_db
+    from app.models_db import SessionRecord
     _DB_AVAILABLE = True
 except ImportError:
     _DB_AVAILABLE = False

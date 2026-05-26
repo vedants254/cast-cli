@@ -447,7 +447,7 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
                   state={hasError ? 'output-error' : (tool.toolName === 'hf_jobs' && jobFailed ? 'output-error' : displayState as ToolPartState)}
                 />
 
-                <span style={{ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontWeight: 600, fontSize: '0.78rem', color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {toolDisplayMap[tool.toolCallId] || tool.toolName}
                 </span>
 

@@ -24,7 +24,7 @@ if os.environ.get("LITELLM_DEBUG", "").lower() in ("1", "true", "yes"):
 import structlog
 
 from agent.backends.litellm_backend import _friendly_error_message
-from agent.backends.router import get_backend
+from agent.backends.router import get_backend, is_sdk_model
 from agent.config import Config
 from agent.core.doom_loop import check_for_doom_loop
 from agent.core.session import Event, OpType, Session
@@ -250,6 +250,36 @@ class Handlers:
         logger.info("Abandoned %d pending approval tool(s)", len(tool_calls))
 
     @staticmethod
+    async def run_agent_sdk(session: Session, text: str) -> str | None:
+        """Run via Claude Code Agent SDK — the SDK handles the full agentic loop."""
+        from agent.backends.claude_agent_sdk_backend import run_sdk_agent
+
+        session.reset_cancel()
+
+        await session.send_event(
+            Event(event_type="processing", data={"message": "Processing via Claude Code"})
+        )
+
+        try:
+            result = await run_sdk_agent(session, text)
+        except Exception as e:
+            logger.error("agent.sdk_error", error=str(e))
+            await session.send_event(
+                Event(event_type="error", data={"error": str(e)})
+            )
+            result = None
+
+        if session.is_cancelled:
+            await session.send_event(Event(event_type="interrupted"))
+        else:
+            await session.send_event(
+                Event(event_type="turn_complete", data={"history_size": 0})
+            )
+
+        session.increment_turn()
+        return result
+
+    @staticmethod
     async def run_agent(
         session: Session,
         text: str,
@@ -258,6 +288,10 @@ class Handlers:
         Handle user input (like user_input_or_turn in codex.rs:1291)
         Returns the final assistant response content, if any.
         """
+        # Claude Code SDK models use a separate execution path
+        if is_sdk_model(session.config.model_name):
+            return await Handlers.run_agent_sdk(session, text)
+
         # Clear any stale cancellation flag from a previous run
         session.reset_cancel()
 

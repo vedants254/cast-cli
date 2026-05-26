@@ -93,7 +93,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
             <span style={{
-              fontSize: '0.84rem',
+              fontSize: '0.95rem',
               fontWeight: 600,
               color: item.status === 'completed' ? 'var(--muted-text)' : 'var(--text)',
               lineHeight: 1.4,
@@ -103,7 +103,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
             </span>
             {item.description && (
               <span style={{
-                fontSize: '0.78rem',
+                fontSize: '0.875rem',
                 color: 'var(--muted-text)',
                 lineHeight: 1.5,
               }}>
@@ -206,7 +206,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             <Check size={14} weight="bold" color="var(--accent-green)" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--accent-green)' }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--accent-green)' }}>
               Approve
             </span>
           </button>
@@ -229,7 +229,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             <PencilSimple size={14} color="var(--muted-text)" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted-text)' }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--muted-text)' }}>
               Modify
             </span>
           </button>
@@ -252,7 +252,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
             onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
           >
             <X size={14} weight="bold" color="var(--accent-red)" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--accent-red)' }}>
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--accent-red)' }}>
               Reject
             </span>
           </button>

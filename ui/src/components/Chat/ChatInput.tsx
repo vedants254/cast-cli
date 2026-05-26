@@ -11,14 +11,14 @@ interface ModelOption {
 }
 
 const PROVIDER_COLORS: Record<string, string> = {
+  claude_code: '#D97757',
   anthropic: '#D97757',
   huggingface: '#FFD21E',
   openrouter: '#6366F1',
-  claude_sdk: '#71717A',
 };
 
 const FALLBACK_MODELS: ModelOption[] = [
-  { id: 'anthropic/claude-sonnet-4-6', label: 'Claude Sonnet 4.6', provider: 'anthropic', recommended: true },
+  { id: 'claude_code/claude-opus-4-6', label: 'Claude Code Opus', provider: 'claude_code', recommended: true, sdk: true },
 ];
 
 interface ChatInputProps {
@@ -167,7 +167,7 @@ export default function ChatInput({
               outline: 'none',
               resize: 'none',
               color: 'var(--text)',
-              fontSize: '0.875rem',
+              fontSize: '1rem',
               fontFamily: 'inherit',
               lineHeight: 1.5,
               minHeight: 36,

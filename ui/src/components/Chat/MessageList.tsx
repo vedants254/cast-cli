@@ -41,7 +41,7 @@ function WelcomeGreeting() {
       }}>
         {greeting}
       </h1>
-      <p style={{ color: 'var(--muted-text)', fontSize: '0.9rem', margin: 0, fontWeight: 400 }}>
+      <p style={{ color: 'var(--muted-text)', fontSize: '1rem', margin: 0, fontWeight: 400 }}>
         What would you like to build today?
       </p>
     </div>

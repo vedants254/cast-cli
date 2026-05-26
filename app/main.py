@@ -10,10 +10,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from routes.agent import router as agent_router
-from routes.auth import router as auth_router
-from db import init_db
-from telemetry import setup_otel
+from app.routes.agent import router as agent_router
+from app.routes.auth import router as auth_router
+from app.db import init_db
+from app.telemetry import setup_otel
 
 # Load .env from project root (parent directory)
 load_dotenv(Path(__file__).parent.parent / ".env")

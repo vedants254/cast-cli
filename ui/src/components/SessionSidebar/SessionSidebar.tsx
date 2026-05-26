@@ -163,7 +163,7 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{
-                    fontWeight: isSelected ? 500 : 400, color: 'var(--text)', fontSize: '0.8rem',
+                    fontWeight: isSelected ? 500 : 400, color: 'var(--text)', fontSize: '0.875rem',
                     lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                   }}>
                     {session.title.startsWith('Chat ') ? `Session ${String(num).padStart(2, '0')}` : session.title}

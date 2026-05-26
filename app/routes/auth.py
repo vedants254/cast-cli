@@ -10,7 +10,7 @@ import time
 from urllib.parse import urlencode
 
 import httpx
-from dependencies import AUTH_ENABLED, check_org_membership, get_current_user
+from app.dependencies import AUTH_ENABLED, check_org_membership, get_current_user
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -89,7 +89,7 @@ async def oauth_login(request: Request) -> RedirectResponse:
     params = {
         "client_id": OAUTH_CLIENT_ID,
         "redirect_uri": get_redirect_uri(request),
-        "scope": "openid profile read-repos write-repos contribute-repos manage-repos inference-api jobs write-discussions",
+        "scope": "openid profile read-repos write-repos manage-repos inference-api jobs",
         "response_type": "code",
         "state": state,
         "orgIds": os.environ.get(

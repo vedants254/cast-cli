@@ -52,7 +52,7 @@ export default function MarkdownContent({ content, className, isStreaming = fals
       <ReactMarkdown remarkPlugins={remarkPlugins}>{displayContent}</ReactMarkdown>
       <style>{`
         .markdown-content {
-          font-size: 0.925rem;
+          font-size: 1rem;
           line-height: 1.7;
           color: var(--text);
           word-break: break-word;
@@ -61,24 +61,23 @@ export default function MarkdownContent({ content, className, isStreaming = fals
         .markdown-content p:last-child { margin-bottom: 0; }
         .markdown-content h1, .markdown-content h2,
         .markdown-content h3, .markdown-content h4 { margin: 2em 0 0.75em; font-weight: 600; line-height: 1.3; }
-        .markdown-content h1 { font-size: 1.35rem; }
-        .markdown-content h2 { font-size: 1.15rem; }
-        .markdown-content h3 { font-size: 1.05rem; }
+        .markdown-content h1 { font-size: 1.5rem; }
+        .markdown-content h2 { font-size: 1.25rem; }
+        .markdown-content h3 { font-size: 1.1rem; }
         .markdown-content pre {
           background: var(--code-bg);
           padding: 1rem;
           border-radius: 8px;
           overflow: auto;
-          font-size: 0.82rem;
+          font-size: 0.875rem;
           line-height: 1.6;
-          border: 1px solid var(--tool-border);
           margin: 1.5em 0;
         }
         .markdown-content code {
           background: var(--hover-bg);
           padding: 0.1em 0.4em;
           border-radius: 4px;
-          font-size: 0.84rem;
+          font-size: 0.875rem;
           font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
         }
         .markdown-content pre code { background: transparent; padding: 0; }
@@ -98,7 +97,7 @@ export default function MarkdownContent({ content, className, isStreaming = fals
           border-collapse: collapse;
           width: 100%;
           margin: 1.5em 0;
-          font-size: 0.85rem;
+          font-size: 0.9rem;
           display: block;
           overflow-x: auto;
         }
