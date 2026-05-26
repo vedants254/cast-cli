@@ -45,13 +45,27 @@ export interface LLMHealthError {
   model: string;
 }
 
+export interface PendingPlanApproval {
+  plan: Array<{ id: string; content: string; description?: string; status: 'pending' | 'in_progress' | 'completed' }>;
+  task?: string;
+}
+
+export interface PendingSubAgentReview {
+  agent: string;
+  task: string;
+  result: string;
+}
+
 export type ActivityStatus =
   | { type: 'idle' }
   | { type: 'thinking' }
   | { type: 'tool'; toolName: string; description?: string }
   | { type: 'waiting-approval' }
+  | { type: 'waiting-plan-approval' }
+  | { type: 'waiting-subagent-review' }
   | { type: 'streaming' }
-  | { type: 'cancelled' };
+  | { type: 'cancelled' }
+  | { type: 'killed' };
 
 /** State that is tracked per-session (each session has its own copy). */
 export interface PerSessionState {
@@ -61,6 +75,8 @@ export interface PerSessionState {
   panelView: PanelView;
   panelEditable: boolean;
   plan: PlanItem[];
+  pendingPlanApproval: PendingPlanApproval | null;
+  pendingSubAgentReview: PendingSubAgentReview | null;
   /** Steps completed by the research sub-agent (tool_log events). */
   researchSteps: string[];
   /** Live stats from the research sub-agent. */
@@ -74,6 +90,8 @@ const defaultSessionState: PerSessionState = {
   panelView: 'script',
   panelEditable: false,
   plan: [],
+  pendingPlanApproval: null,
+  pendingSubAgentReview: null,
   researchSteps: [],
   researchStats: { toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null },
 };
@@ -299,6 +317,8 @@ export const useAgentStore = create<AgentStore>()((set, get) => ({
         panelView: state.panelView,
         panelEditable: state.panelEditable,
         plan: state.plan,
+        pendingPlanApproval: state.sessionStates[state.activeSessionId]?.pendingPlanApproval ?? null,
+        pendingSubAgentReview: state.sessionStates[state.activeSessionId]?.pendingSubAgentReview ?? null,
         researchSteps: state.sessionStates[state.activeSessionId]?.researchSteps ?? [],
         researchStats: state.sessionStates[state.activeSessionId]?.researchStats ?? defaultSessionState.researchStats,
       };

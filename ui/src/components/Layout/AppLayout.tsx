@@ -1,5 +1,5 @@
 import { useCallback, useRef, useEffect, useState } from 'react';
-import { List, CaretLeft, DotsSixVertical, Moon, Sun } from 'phosphor-react';
+import { List, CaretLeft, Moon, Sun, Export } from 'phosphor-react';
 
 import { useSessionStore } from '@/store/sessionStore';
 import { useAgentStore } from '@/store/agentStore';
@@ -51,7 +51,7 @@ function Toast({ open, onClose, children, position = 'bottom', variant = 'warnin
 
 export default function AppLayout() {
   const { sessions, activeSessionId, deleteSession } = useSessionStore();
-  const { isConnected, llmHealthError, setLlmHealthError, user } = useAgentStore();
+  const { isConnected, llmHealthError, setLlmHealthError } = useAgentStore();
   const {
     isLeftSidebarOpen,
     isRightPanelOpen,
@@ -136,6 +136,35 @@ export default function AppLayout() {
     if (isMobile) setLeftSidebarOpen(false);
   }, [isMobile, setLeftSidebarOpen]);
 
+  const handleExportChat = useCallback(() => {
+    const sid = activeSessionId;
+    if (!sid) return;
+    const session = sessions.find(s => s.id === sid);
+    const title = session?.title || 'chat';
+    const el = document.querySelector('.chat-pane');
+    if (!el) return;
+    const msgs = el.querySelectorAll('[data-role]');
+    const lines: string[] = [`# ${title}`, '', `Exported: ${new Date().toLocaleString()}`, ''];
+    msgs.forEach((node) => {
+      const role = node.getAttribute('data-role');
+      const text = node.textContent?.trim() || '';
+      if (role === 'user') lines.push(`## User\n\n${text}\n`);
+      else if (role === 'assistant') lines.push(`## Assistant\n\n${text}\n`);
+    });
+    if (lines.length <= 4) {
+      const chatArea = el.querySelector('[style*="flex-direction: column"]');
+      const allText = chatArea?.textContent?.trim() || '';
+      if (allText) lines.push(allText);
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '-').toLowerCase()}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [activeSessionId, sessions]);
+
   const llmErrorTitle = llmHealthError
     ? llmHealthError.errorType === 'credits' ? 'API credits exhausted'
       : llmHealthError.errorType === 'auth' ? 'Invalid API key'
@@ -176,7 +205,6 @@ export default function AppLayout() {
           marginLeft: isLeftSidebarOpen ? 0 : -DRAWER_WIDTH,
           transition: 'margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           overflow: 'hidden',
-          borderRight: '1px solid var(--border)',
         }}>
           {sidebar}
         </div>
@@ -215,7 +243,6 @@ export default function AppLayout() {
           padding: '0 12px',
           display: 'flex',
           alignItems: 'center',
-          borderBottom: '1px solid var(--border)',
           backgroundColor: 'var(--bg)',
           zIndex: 100,
           flexShrink: 0,
@@ -240,6 +267,21 @@ export default function AppLayout() {
             </span>
           </div>
 
+          {activeSessionId && (
+            <button
+              onClick={handleExportChat}
+              style={{
+                background: 'none', border: 'none', cursor: 'pointer',
+                padding: 6, borderRadius: 6, color: 'var(--muted-text)',
+                display: 'flex', alignItems: 'center',
+                transition: 'color 0.15s',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
+            >
+              <Export size={16} />
+            </button>
+          )}
           <button
             onClick={toggleTheme}
             style={{
@@ -287,18 +329,17 @@ export default function AppLayout() {
               <div
                 onMouseDown={startResizing}
                 style={{
-                  width: 3, cursor: 'col-resize', backgroundColor: 'var(--border)',
+                  width: 2, cursor: 'col-resize', backgroundColor: 'transparent',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   flexShrink: 0, transition: 'background-color 0.2s',
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent)')}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--border)')}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--border-hover)')}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
               >
-                <DotsSixVertical size={12} style={{ color: 'var(--muted-text)', pointerEvents: 'none' }} />
               </div>
               <div style={{
                 width: rightPanelWidth, flexShrink: 0, height: '100%', overflow: 'hidden',
-                borderLeft: '1px solid var(--border)', backgroundColor: 'var(--bg)',
+                backgroundColor: 'var(--bg)',
               }}>
                 <CodePanel />
               </div>

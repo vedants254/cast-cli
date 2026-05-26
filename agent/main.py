@@ -39,6 +39,8 @@ from agent.utils.terminal_display import (
     print_interrupted,
     print_markdown,
     print_plan,
+    print_plan_approval,
+    print_subagent_review,
     print_tool_call,
     print_tool_log,
     print_tool_output,
@@ -649,6 +651,138 @@ async def event_listener(
                 )
                 await submission_queue.put(approval_submission)
                 console.print()  # spacing after approval
+            elif event.event_type == "plan_update":
+                shimmer.stop()
+                print_plan()
+
+            elif event.event_type == "plan_approval_required":
+                shimmer.stop()
+                stream_buf.discard()
+                plan_data = event.data.get("plan", []) if event.data else []
+
+                if config and config.yolo_mode:
+                    submission_id[0] += 1
+                    await submission_queue.put(Submission(
+                        id=f"plan_approval_{submission_id[0]}",
+                        operation=Operation(
+                            op_type=OpType.PLAN_APPROVAL,
+                            data={"approved": True},
+                        ),
+                    ))
+                    console.print("  [bold yellow]yolo →[/bold yellow] plan auto-approved")
+                    shimmer.start()
+                else:
+                    print_plan_approval(plan_data)
+                    try:
+                        response = await prompt_session.prompt_async("> ")
+                        response = response.strip().lower()
+                        if response in ("a", "approve", "y", "yes"):
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"plan_approval_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.PLAN_APPROVAL,
+                                    data={"approved": True},
+                                ),
+                            ))
+                            shimmer.start()
+                        elif response in ("m", "modify"):
+                            changes = await prompt_session.prompt_async("Changes: ")
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"plan_approval_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.PLAN_APPROVAL,
+                                    data={"approved": False, "modifications": changes.strip()},
+                                ),
+                            ))
+                            shimmer.start()
+                        else:
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"plan_approval_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.PLAN_APPROVAL,
+                                    data={"approved": False, "modifications": response},
+                                ),
+                            ))
+                            shimmer.start()
+                    except (KeyboardInterrupt, EOFError):
+                        submission_id[0] += 1
+                        await submission_queue.put(Submission(
+                            id=f"plan_approval_{submission_id[0]}",
+                            operation=Operation(
+                                op_type=OpType.PLAN_APPROVAL,
+                                data={"approved": True},
+                            ),
+                        ))
+                        console.print("  [dim]Plan approved (interrupted).[/dim]")
+
+            elif event.event_type == "subagent_review_required":
+                shimmer.stop()
+                stream_buf.discard()
+                agent_name = event.data.get("agent", "") if event.data else ""
+                task_text = event.data.get("task", "") if event.data else ""
+                result_text = event.data.get("result", "") if event.data else ""
+
+                if config and config.yolo_mode:
+                    submission_id[0] += 1
+                    await submission_queue.put(Submission(
+                        id=f"subagent_review_{submission_id[0]}",
+                        operation=Operation(
+                            op_type=OpType.SUBAGENT_REVIEW,
+                            data={"approved": True},
+                        ),
+                    ))
+                    console.print(f"  [bold yellow]yolo →[/bold yellow] {agent_name} auto-approved")
+                    shimmer.start()
+                else:
+                    print_subagent_review(agent_name, task_text, result_text)
+                    try:
+                        response = await prompt_session.prompt_async("> ")
+                        response = response.strip().lower()
+                        if response in ("a", "approve", "y", "yes"):
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"subagent_review_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.SUBAGENT_REVIEW,
+                                    data={"approved": True},
+                                ),
+                            ))
+                            shimmer.start()
+                        elif response in ("m", "modify"):
+                            changes = await prompt_session.prompt_async("Changes: ")
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"subagent_review_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.SUBAGENT_REVIEW,
+                                    data={"approved": False, "modifications": changes.strip()},
+                                ),
+                            ))
+                            shimmer.start()
+                        else:
+                            submission_id[0] += 1
+                            await submission_queue.put(Submission(
+                                id=f"subagent_review_{submission_id[0]}",
+                                operation=Operation(
+                                    op_type=OpType.SUBAGENT_REVIEW,
+                                    data={"approved": False, "modifications": response},
+                                ),
+                            ))
+                            shimmer.start()
+                    except (KeyboardInterrupt, EOFError):
+                        submission_id[0] += 1
+                        await submission_queue.put(Submission(
+                            id=f"subagent_review_{submission_id[0]}",
+                            operation=Operation(
+                                op_type=OpType.SUBAGENT_REVIEW,
+                                data={"approved": True},
+                            ),
+                        ))
+                        console.print(f"  [dim]{agent_name} approved (interrupted).[/dim]")
+
             # Silently ignore other events
 
         except asyncio.CancelledError:
@@ -748,25 +882,34 @@ def _handle_slash_command(
             print(f"Context items: {len(session.context_manager.items)}")
         return None
 
+    if command == "/plan":
+        print_plan()
+        return None
+
+    if command == "/kill":
+        session = session_holder[0] if session_holder else None
+        if session:
+            session.kill()
+            print("Session killed.")
+        else:
+            print("No active session.")
+        return None
+
     print(f"Unknown command: {command}. Type /help for available commands.")
     return None
 
 
-async def main():
+async def main(config_path: str | None = None, yolo: bool = False):
     """Interactive chat with the agent"""
 
-    # Clear screen
     os.system("clear" if os.name != "nt" else "cls")
 
-    # Create prompt session for input (needed early for token prompt)
-    prompt_session = PromptSession()
+    prompt_session: PromptSession = PromptSession()
 
-    # HF token — required, prompt if missing
     hf_token = _get_hf_token()
     if not hf_token:
         hf_token = await _prompt_and_save_hf_token(prompt_session)
 
-    # Resolve username for banner
     hf_user = None
     try:
         from huggingface_hub import HfApi
@@ -777,18 +920,19 @@ async def main():
 
     print_banner(hf_user=hf_user)
 
-    # Create queues for communication
-    submission_queue = asyncio.Queue()
-    event_queue = asyncio.Queue()
+    submission_queue: asyncio.Queue = asyncio.Queue()
+    event_queue: asyncio.Queue = asyncio.Queue()
 
-    # Events to signal agent state
     turn_complete_event = asyncio.Event()
     turn_complete_event.set()
     ready_event = asyncio.Event()
 
-    # Start agent loop in background
-    config_path = Path(__file__).parent.parent / "configs" / "main_agent_config.json"
-    config = load_config(str(config_path))
+    _config_path = config_path or str(
+        Path(__file__).parent.parent / "configs" / "main_agent_config.json"
+    )
+    config = load_config(_config_path)
+    if yolo:
+        config.yolo_mode = True
 
     # Create tool router with local mode
     tool_router = ToolRouter(
@@ -849,13 +993,16 @@ async def main():
                 break
             except KeyboardInterrupt:
                 now = time.monotonic()
-                if now - last_interrupt_time < 3.0:
+                if now - last_interrupt_time < 1.5:
+                    session = session_holder[0]
+                    if session:
+                        session.kill()
                     break
                 last_interrupt_time = now
-                # If agent is actually working, cancel it
                 session = session_holder[0]
                 if agent_busy and session:
                     session.cancel()
+                    get_console().print("[dim]cancelling... (Ctrl+C again to kill)[/dim]")
                 else:
                     get_console().print("[dim]Ctrl+C again to exit[/dim]")
                     turn_complete_event.set()
@@ -928,6 +1075,9 @@ async def headless_main(
     model: str | None = None,
     max_iterations: int | None = None,
     stream: bool = True,
+    config_path: str | None = None,
+    yolo: bool = False,
+    json_mode: bool = False,
 ) -> None:
     """Run a single prompt headlessly and exit."""
     import logging
@@ -944,8 +1094,10 @@ async def headless_main(
 
     _logger.info("HF token loaded")
 
-    config_path = Path(__file__).parent.parent / "configs" / "main_agent_config.json"
-    config = load_config(str(config_path))
+    _config_path = config_path or str(
+        Path(__file__).parent.parent / "configs" / "main_agent_config.json"
+    )
+    config = load_config(_config_path)
     config.yolo_mode = True  # Auto-approve everything in headless mode
 
     if model:
@@ -994,6 +1146,24 @@ async def headless_main(
         operation=Operation(op_type=OpType.USER_INPUT, data={"text": prompt}),
     )
     await submission_queue.put(submission)
+
+    # JSON mode: emit raw JSONL events
+    if json_mode:
+        while True:
+            event = await event_queue.get()
+            print(json.dumps({"type": event.event_type, "data": event.data}), flush=True)
+            if event.event_type in ("turn_complete", "interrupted", "error", "shutdown"):
+                break
+        shutdown_submission = Submission(
+            id="sub_shutdown", operation=Operation(op_type=OpType.SHUTDOWN)
+        )
+        await submission_queue.put(shutdown_submission)
+        try:
+            await asyncio.wait_for(agent_task, timeout=10.0)
+        except asyncio.TimeoutError:
+            agent_task.cancel()
+            await tool_router.__aexit__(None, None, None)
+        return
 
     # Process events until turn completes
     console = _create_rich_console()
@@ -1122,7 +1292,7 @@ def _run_copilot_command(sub: str) -> None:
 
     # ── login ──
     device = copilot.request_device_code()
-    print(f"\nOpen this URL and enter the code below:")
+    print("\nOpen this URL and enter the code below:")
     print(f"  URL:  {device.verification_uri}")
     print(f"  Code: {device.user_code}\n")
     try:
@@ -1150,67 +1320,87 @@ def _run_copilot_command(sub: str) -> None:
     print("Use a model like `copilot/claude-sonnet-4` in your config.")
 
 
+def _get_version() -> str:
+    try:
+        toml_path = Path(__file__).parent.parent / "pyproject.toml"
+        for line in toml_path.read_text().splitlines():
+            if line.startswith("version"):
+                return line.split("=")[1].strip().strip('"')
+    except Exception:
+        pass
+    return "1.0.0"
+
+
 def cli():
     """Entry point for the cast CLI command."""
     import logging as _logging
     import warnings
 
-    # Suppress aiohttp "Unclosed client session" noise during event loop teardown
     _logging.getLogger("asyncio").setLevel(_logging.CRITICAL)
-    # Suppress litellm pydantic deprecation warnings
     warnings.filterwarnings("ignore", category=DeprecationWarning, module="litellm")
-    # Suppress whoosh invalid escape sequence warnings (third-party, unfixed upstream)
     warnings.filterwarnings("ignore", category=SyntaxWarning, module="whoosh")
 
-    parser = argparse.ArgumentParser(description="cast — ML research agent CLI")
-    parser.add_argument(
-        "prompt", nargs="?", default=None, help="Run headlessly with this prompt"
+    parser = argparse.ArgumentParser(
+        description="cast -- ML research agent CLI",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"cast {_get_version()}")
+    parser.add_argument("--config", "-c", default=None, help="Path to config JSON")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Debug logging")
+    parser.add_argument("--yolo", action="store_true", help="Auto-approve all tool calls")
+    parser.add_argument("--json", action="store_true", help="JSON output (headless only)")
+    parser.add_argument("--model", "-m", default=None, help="Model override")
     parser.add_argument(
-        "--model", "-m", default=None, help=f"Model to use (default: from config)"
-    )
-    parser.add_argument(
-        "--max-iterations",
-        type=int,
-        default=None,
+        "--max-iterations", type=int, default=None,
         help="Max LLM requests per turn (default: 50, use -1 for unlimited)",
     )
-    parser.add_argument(
-        "--no-stream",
-        action="store_true",
-        help="Disable token streaming (use non-streaming LLM calls)",
+    parser.add_argument("--no-stream", action="store_true", help="Disable token streaming")
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    copilot_parser = subparsers.add_parser("copilot", help="Copilot auth management")
+    copilot_parser.add_argument(
+        "action", choices=["login", "logout", "status"], nargs="?", default="status",
     )
 
-    # Subcommands (e.g. `cast copilot login`) are handled before the main
-    # parser so they don't conflict with the optional positional ``prompt``.
-    import sys as _sys
+    subparsers.add_parser("version", help="Print version and exit")
 
-    if len(_sys.argv) >= 2 and _sys.argv[1] == "copilot":
-        sub = _sys.argv[2] if len(_sys.argv) >= 3 else "status"
-        if sub not in {"login", "logout", "status"}:
-            print(f"Unknown subcommand: copilot {sub}")
-            print("Usage: cast copilot {login|logout|status}")
-            _sys.exit(2)
-        _run_copilot_command(sub)
-        return
+    parser.add_argument("prompt", nargs="?", default=None, help="Run headlessly with this prompt")
 
     args = parser.parse_args()
+
+    if args.command == "copilot":
+        _run_copilot_command(args.action)
+        return
+    if args.command == "version":
+        print(f"cast {_get_version()}")
+        return
+
+    if args.verbose:
+        _logging.basicConfig(level=_logging.DEBUG)
+
+    config_path = args.config or str(
+        Path(__file__).parent.parent / "configs" / "main_agent_config.json"
+    )
 
     try:
         if args.prompt:
             max_iter = args.max_iterations
             if max_iter is not None and max_iter < 0:
-                max_iter = 10_000  # effectively unlimited
+                max_iter = 10_000
             asyncio.run(
                 headless_main(
                     args.prompt,
                     model=args.model,
                     max_iterations=max_iter,
                     stream=not args.no_stream,
+                    config_path=config_path,
+                    yolo=args.yolo,
+                    json_mode=args.json,
                 )
             )
         else:
-            asyncio.run(main())
+            asyncio.run(main(config_path=config_path, yolo=args.yolo))
     except KeyboardInterrupt:
         print("\n\nGoodbye!")
 

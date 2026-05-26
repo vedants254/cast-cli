@@ -24,7 +24,7 @@ export default function SessionChat({ sessionId, isActive, onSessionDead }: Sess
   const { isConnected, isProcessing, activityStatus, updateSession } = useAgentStore();
   const { updateSessionTitle } = useSessionStore();
 
-  const { messages, sendMessage, stop, status, undoLastTurn, editAndRegenerate, approveTools } = useAgentChat({
+  const { messages, sendMessage, stop, kill, approvePlan, submitSubAgentReview, status, undoLastTurn, editAndRegenerate, approveTools } = useAgentChat({
     sessionId,
     isActive,
     onReady: () => logger.log(`Session ${sessionId} ready`),
@@ -103,16 +103,21 @@ export default function SessionChat({ sessionId, isActive, onSessionDead }: Sess
         approveTools={approveTools}
         onUndoLastTurn={undoLastTurn}
         onEditAndRegenerate={editAndRegenerate}
+        onApprovePlan={approvePlan}
+        onSubmitSubAgentReview={submitSubAgentReview}
       />
       <ChatInput
         onSend={handleSendMessage}
         onStop={handleStop}
+        onKill={kill}
         isProcessing={busy}
-        disabled={!isConnected || activityStatus.type === 'waiting-approval'}
+        disabled={!isConnected || activityStatus.type === 'waiting-approval' || activityStatus.type === 'killed'}
         placeholder={
           activityStatus.type === 'waiting-approval'
             ? 'Approve or reject pending tools first...'
-            : undefined
+            : activityStatus.type === 'killed'
+              ? 'Session killed. Start a new session.'
+              : undefined
         }
       />
     </>

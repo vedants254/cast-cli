@@ -25,3 +25,15 @@ They override any conflicting defaults.
 - Include source attribution when reporting research findings.
 - Prefer concrete numbers over vague qualifiers — "3B params" not "a smaller model".
 - When showing code, show only what changed or what matters. No boilerplate dumps.
+
+## Planning
+
+- When starting a multi-step task (3+ steps), create a plan with plan_tool and set needs_approval: true.
+- Wait for user approval before executing. If the user gives feedback, revise the plan and resubmit with needs_approval: true.
+- Update the plan frequently as you work — mark tasks completed immediately after finishing, set the next task to in_progress.
+
+## Sub-agent results
+
+- Sub-agent results are shown to the user for review before you use them.
+- If the user modifies a sub-agent result, the sub-agent re-runs with the user's feedback.
+- Do not duplicate or second-guess reviewed sub-agent output — use it as provided.

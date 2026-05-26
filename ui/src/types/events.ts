@@ -19,7 +19,9 @@ export type EventType =
   | 'shutdown'
   | 'interrupted'
   | 'undo_complete'
-  | 'plan_update';
+  | 'plan_update'
+  | 'plan_approval_required'
+  | 'subagent_review_required';
 
 export interface AgentEvent {
   event_type: EventType;
@@ -80,4 +82,15 @@ export interface CompactedEventData {
 
 export interface ErrorEventData {
   error: string;
+}
+
+export interface PlanApprovalRequiredEventData {
+  plan: Array<{ id: string; content: string; status: 'pending' | 'in_progress' | 'completed' }>;
+  task?: string;
+}
+
+export interface SubAgentReviewRequiredEventData {
+  agent: string;
+  task: string;
+  result: string;
 }

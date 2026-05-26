@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
 from agent.core.session import Event
@@ -5,36 +7,94 @@ from agent.utils.terminal_display import format_plan_tool_output
 
 from .types import ToolResult
 
-# In-memory storage for the current plan (raw structure from agent)
 _current_plan: List[Dict[str, str]] = []
+
+PLAN_DIR_NAME = ".cast"
+PLAN_FILE_NAME = "plan.md"
+
+
+def get_plan_path() -> Path:
+    return Path(PLAN_DIR_NAME) / PLAN_FILE_NAME
+
+
+def _write_plan_file(
+    todos: list[dict[str, str]],
+    status: str = "in_progress",
+    task: str = "",
+) -> None:
+    plan_dir = Path(PLAN_DIR_NAME)
+    plan_dir.mkdir(exist_ok=True)
+
+    lines = [
+        "---",
+        f"status: {status}",
+        f"created: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
+    ]
+    if task:
+        lines.append(f'task: "{task}"')
+    lines.append("---")
+    lines.append("")
+
+    for t in todos:
+        s = t.get("status", "pending")
+        if s == "completed":
+            lines.append(f"- [x] {t['content']}")
+        elif s == "in_progress":
+            lines.append(f"- [~] {t['content']}")
+        else:
+            lines.append(f"- [ ] {t['content']}")
+
+    (plan_dir / PLAN_FILE_NAME).write_text("\n".join(lines) + "\n")
+
+
+def _read_plan_file() -> tuple[dict[str, str], list[dict[str, str]]]:
+    """Read .cast/plan.md and return (frontmatter, todos)."""
+    plan_path = get_plan_path()
+    if not plan_path.exists():
+        return {}, []
+
+    text = plan_path.read_text()
+    frontmatter: dict[str, str] = {}
+    todos: list[dict[str, str]] = []
+
+    in_frontmatter = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped == "---":
+            in_frontmatter = not in_frontmatter
+            continue
+        if in_frontmatter:
+            if ": " in stripped:
+                key, val = stripped.split(": ", 1)
+                frontmatter[key.strip()] = val.strip().strip('"')
+            continue
+        if stripped.startswith("- [x] "):
+            todos.append({"content": stripped[6:], "status": "completed", "id": str(len(todos) + 1)})
+        elif stripped.startswith("- [~] "):
+            todos.append({"content": stripped[6:], "status": "in_progress", "id": str(len(todos) + 1)})
+        elif stripped.startswith("- [ ] "):
+            todos.append({"content": stripped[6:], "status": "pending", "id": str(len(todos) + 1)})
+
+    return frontmatter, todos
 
 
 class PlanTool:
-    """Tool for managing a list of todos with status tracking."""
-
     def __init__(self, session: Any = None):
         self.session = session
 
     async def execute(self, params: Dict[str, Any]) -> ToolResult:
-        """
-        Execute the WritePlan operation.
-
-        Args:
-            params: Dictionary containing:
-                - todos: List of todo items, each with id, content, and status
-
-        Returns:
-            ToolResult with formatted output
-        """
         global _current_plan
 
         todos = params.get("todos", [])
+        needs_approval = params.get("needs_approval", False)
 
-        # Validate todos structure
         for todo in todos:
             if not isinstance(todo, dict):
                 return {
-                    "formatted": "Error: Each todo must be an object. Re call the tool with correct format (mandatory).",
+                    "formatted": (
+                        "Error: Each todo must be an object. "
+                        "Re call the tool with correct format (mandatory)."
+                    ),
                     "isError": True,
                 }
 
@@ -42,22 +102,30 @@ class PlanTool:
             for field in required_fields:
                 if field not in todo:
                     return {
-                        "formatted": f"Error: Todo missing required field '{field}'. Re call the tool with correct format (mandatory).",
+                        "formatted": (
+                            f"Error: Todo missing required field '{field}'. "
+                            "Re call the tool with correct format (mandatory)."
+                        ),
                         "isError": True,
                     }
 
-            # Validate status
             valid_statuses = ["pending", "in_progress", "completed"]
             if todo["status"] not in valid_statuses:
                 return {
-                    "formatted": f"Error: Invalid status '{todo['status']}'. Must be one of: {', '.join(valid_statuses)}. Re call the tool with correct format (mandatory).",
+                    "formatted": (
+                        f"Error: Invalid status '{todo['status']}'. "
+                        f"Must be one of: {', '.join(valid_statuses)}. "
+                        "Re call the tool with correct format (mandatory)."
+                    ),
                     "isError": True,
                 }
 
-        # Store the raw todos structure in memory
         _current_plan = todos
 
-        # Emit plan update event if session is available
+        file_status = "pending_approval" if needs_approval else "in_progress"
+        task_desc = params.get("task", "")
+        _write_plan_file(todos, status=file_status, task=task_desc)
+
         if self.session:
             await self.session.send_event(
                 Event(
@@ -66,22 +134,46 @@ class PlanTool:
                 )
             )
 
-        # Format only for display using terminal_display utility
+            if needs_approval:
+                await self.session.send_event(
+                    Event(
+                        event_type="plan_approval_required",
+                        data={"plan": todos, "task": task_desc},
+                    )
+                )
+
         formatted_output = format_plan_tool_output(todos)
+
+        if needs_approval:
+            formatted_output += "\n\nWaiting for user approval..."
 
         return {
             "formatted": formatted_output,
             "totalResults": len(todos),
             "isError": False,
+            "needs_approval": needs_approval,
         }
 
 
 def get_current_plan() -> List[Dict[str, str]]:
-    """Get the current plan (raw structure)."""
+    global _current_plan
+    if not _current_plan:
+        _, todos = _read_plan_file()
+        _current_plan = todos
     return _current_plan
 
 
-# Tool specification
+def get_plan_status() -> str:
+    frontmatter, _ = _read_plan_file()
+    return frontmatter.get("status", "none")
+
+
+def update_plan_status(status: str) -> None:
+    frontmatter, todos = _read_plan_file()
+    task = frontmatter.get("task", "")
+    _write_plan_file(todos, status=status, task=task)
+
+
 PLAN_TOOL_SPEC: dict[str, Any] = {
     "name": "plan_tool",
     "description": (
@@ -89,7 +181,8 @@ PLAN_TOOL_SPEC: dict[str, Any] = {
         "Use for tasks with 3+ steps. Each call replaces the entire plan (send full list).\n\n"
         "Rules: exactly ONE task in_progress at a time. Mark completed immediately after finishing. "
         "Only mark completed when the task fully succeeded — keep in_progress if there are errors. "
-        "Update frequently so the user sees progress."
+        "Update frequently so the user sees progress.\n\n"
+        "Set needs_approval: true on the FIRST plan creation to pause for user approval before execution."
     ),
     "parameters": {
         "type": "object",
@@ -116,7 +209,17 @@ PLAN_TOOL_SPEC: dict[str, Any] = {
                     },
                     "required": ["id", "content", "status"],
                 },
-            }
+            },
+            "needs_approval": {
+                "type": "boolean",
+                "description": "Set true on initial plan creation to pause for user approval before execution.",
+                "default": False,
+            },
+            "task": {
+                "type": "string",
+                "description": "Short description of the overall task this plan is for.",
+                "default": "",
+            },
         },
         "required": ["todos"],
     },

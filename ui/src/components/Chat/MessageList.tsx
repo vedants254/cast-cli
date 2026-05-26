@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useMemo } from 'react';
 import MessageBubble from './MessageBubble';
 import ActivityStatusBar from './ActivityStatusBar';
+import PlanApproval from './PlanApproval';
+import SubAgentReview from './SubAgentReview';
 import { useAgentStore } from '@/store/agentStore';
 import type { UIMessage } from 'ai';
 
@@ -10,6 +12,8 @@ interface MessageListProps {
   approveTools: (approvals: Array<{ tool_call_id: string; approved: boolean; feedback?: string | null }>) => Promise<boolean>;
   onUndoLastTurn: () => void | Promise<void>;
   onEditAndRegenerate?: (messageId: string, newText: string) => void | Promise<void>;
+  onApprovePlan?: (approved: boolean, modifications?: string) => void;
+  onSubmitSubAgentReview?: (approved: boolean, modifications?: string) => void;
 }
 
 function getGreeting(): string {
@@ -44,7 +48,7 @@ function WelcomeGreeting() {
   );
 }
 
-export default function MessageList({ messages, isProcessing, approveTools, onUndoLastTurn, onEditAndRegenerate }: MessageListProps) {
+export default function MessageList({ messages, isProcessing, approveTools, onUndoLastTurn, onEditAndRegenerate, onApprovePlan, onSubmitSubAgentReview }: MessageListProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
 
@@ -92,6 +96,16 @@ export default function MessageList({ messages, isProcessing, approveTools, onUn
     return null;
   }, [messages]);
 
+  const pendingPlanApproval = useAgentStore(s => {
+    const sid = s.activeSessionId;
+    return sid ? s.sessionStates[sid]?.pendingPlanApproval ?? null : null;
+  });
+
+  const pendingSubAgentReview = useAgentStore(s => {
+    const sid = s.activeSessionId;
+    return sid ? s.sessionStates[sid]?.pendingSubAgentReview ?? null : null;
+  });
+
   return (
     <div
       ref={scrollContainerRef}
@@ -121,6 +135,23 @@ export default function MessageList({ messages, isProcessing, approveTools, onUn
               approveTools={approveTools}
             />
           ))
+        )}
+
+        {pendingPlanApproval && onApprovePlan && (
+          <PlanApproval
+            data={pendingPlanApproval}
+            onApprove={() => onApprovePlan(true)}
+            onModify={(mods) => onApprovePlan(false, mods)}
+            onReject={() => onApprovePlan(false, 'REJECTED')}
+          />
+        )}
+
+        {pendingSubAgentReview && onSubmitSubAgentReview && (
+          <SubAgentReview
+            data={pendingSubAgentReview}
+            onApprove={() => onSubmitSubAgentReview(true)}
+            onModify={(mods) => onSubmitSubAgentReview(false, mods)}
+          />
         )}
 
         <ActivityStatusBar />

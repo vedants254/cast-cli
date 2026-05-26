@@ -11,7 +11,10 @@ class OpType(str, Enum):
 
     USER_INPUT = "user_input"
     EXEC_APPROVAL = "exec_approval"
+    PLAN_APPROVAL = "plan_approval"
+    SUBAGENT_REVIEW = "subagent_review"
     INTERRUPT = "interrupt"
+    KILL = "kill"
     UNDO = "undo"
     COMPACT = "compact"
     SHUTDOWN = "shutdown"
@@ -58,6 +61,20 @@ class TruncateRequest(BaseModel):
     """Request to truncate conversation history to before a specific user message."""
 
     user_message_index: int
+
+
+class PlanApprovalRequest(BaseModel):
+    """Request to approve or modify a plan."""
+
+    approved: bool
+    modifications: str | None = None
+
+
+class SubAgentReviewRequest(BaseModel):
+    """Request to approve or modify a sub-agent result."""
+
+    approved: bool
+    modifications: str | None = None
 
 
 class SessionResponse(BaseModel):

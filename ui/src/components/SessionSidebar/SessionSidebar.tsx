@@ -199,7 +199,6 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
         )}
       </div>
 
-      <div style={{ borderTop: '1px solid var(--border)', opacity: 0.5 }} />
       <div style={{ padding: '8px 10px', flexShrink: 0 }}>
         <button
           onClick={handleNewSession}

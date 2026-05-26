@@ -11,7 +11,7 @@ from litellm import Message
 from agent.agents.protocols import AgentReport, TaskPacket
 from agent.backends.router import get_backend
 from agent.core.doom_loop import check_for_doom_loop
-from agent.core.session import Event, Session
+from agent.core.session import Event, OpType, Session
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +103,11 @@ class BaseSubAgent:
     async def run(
         self, task_packet: TaskPacket, session: Session
     ) -> AgentReport:
+        return await self._run_with_review(task_packet, session)
+
+    async def _run_with_review(
+        self, task_packet: TaskPacket, session: Session
+    ) -> AgentReport:
         system_prompt = f"{_AGENT_RULES}\n\n{self.config.system_prompt}" if _AGENT_RULES else self.config.system_prompt
         messages: list[Message] = [
             Message(role="system", content=system_prompt),
@@ -125,13 +130,53 @@ class BaseSubAgent:
             messages, tool_specs, session, model_override
         )
 
-        return AgentReport(
-            task_id=task_packet.task_id,
-            from_agent=self.config.name,
-            success=success,
-            summary=summary,
-            metrics={"model_override": model_override},
+        if session.config.yolo_mode:
+            return AgentReport(
+                task_id=task_packet.task_id,
+                from_agent=self.config.name,
+                success=success,
+                summary=summary,
+                metrics={"model_override": model_override},
+            )
+
+        truncated = summary[:2000] if len(summary) > 2000 else summary
+        await session.send_event(Event(
+            event_type="subagent_review_required",
+            data={
+                "agent": self.config.name,
+                "task": task_packet.task,
+                "result": truncated,
+            },
+        ))
+
+        review = await session.wait_for_submission(OpType.SUBAGENT_REVIEW)
+
+        if review.get("approved") or review.get("timed_out"):
+            return AgentReport(
+                task_id=task_packet.task_id,
+                from_agent=self.config.name,
+                success=success,
+                summary=summary,
+                metrics={"model_override": model_override},
+            )
+
+        modifications = review.get("modifications", "")
+        logger.info(
+            "%s sub-agent revision requested: %s",
+            self.config.name,
+            modifications[:200],
         )
+
+        modified_packet = TaskPacket(
+            task_id=task_packet.task_id,
+            from_agent=task_packet.from_agent,
+            to_agent=task_packet.to_agent,
+            task_type=task_packet.task_type,
+            task=f"{task_packet.task}\n\nUser feedback: {modifications}",
+            context=task_packet.context,
+            constraints=task_packet.constraints,
+        )
+        return await self._run_with_review(modified_packet, session)
 
     async def _execute_loop(
         self,

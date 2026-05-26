@@ -185,7 +185,7 @@ function InlineApproval({ toolCallId, toolName, input, scriptLabel, onResolve }:
   }, [toolCallId, toolName, args, scriptLabel, setPanel, getEditedScript, setRightPanelOpen, setLeftSidebarOpen]);
 
   return (
-    <div style={{ padding: '12px', borderTop: '1px solid var(--tool-border)' }}>
+    <div style={{ padding: '12px' }}>
       {toolName === 'sandbox_create' && args && (() => {
         const hw = String(args.hardware || 'cpu-basic');
         const cost = costLabel(hw);
@@ -392,9 +392,9 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
   const decidedCount = pendingTools.filter(t => decisions[t.toolCallId]).length;
 
   return (
-    <div style={{ borderRadius: 8, border: '1px solid var(--tool-border)', background: 'var(--tool-bg)', overflow: 'hidden', margin: '8px 0' }}>
+    <div style={{ borderRadius: 10, background: 'var(--tool-bg)', overflow: 'hidden', margin: '8px 0' }}>
       {pendingTools.length > 1 && !isSubmitting && decidedCount === 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--tool-border)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
           <span style={{ fontSize: '0.72rem', color: 'var(--muted-text)', marginRight: 'auto', whiteSpace: 'nowrap' }}>
             {pendingTools.length} tools pending
           </span>
@@ -406,7 +406,7 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
       )}
 
       <div>
-        {tools.map((tool, toolIdx) => {
+        {tools.map((tool) => {
           const state = tool.state;
           const isPending = state === 'approval-requested';
           const clickable = state === 'output-available' || state === 'output-error' || !!tool.input || (!isProcessing && (state === 'input-available' || state === 'input-streaming'));
@@ -430,7 +430,7 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
           const jobCompleted = jobMeta.jobStatus === 'COMPLETED';
 
           return (
-            <div key={tool.toolCallId} style={{ borderTop: toolIdx > 0 ? '1px solid var(--tool-border)' : undefined }}>
+            <div key={tool.toolCallId}>
               <div
                 onClick={() => !isPending && handleClick(tool)}
                 style={{
@@ -490,7 +490,7 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
               )}
 
               {isPending && localDecision && !isSubmitting && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', borderTop: '1px solid var(--tool-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px' }}>
                   <span style={{ fontSize: '0.72rem', color: 'var(--muted-text)' }}>
                     {localDecision.approved ? 'Marked for approval' : `Marked for rejection${localDecision.feedback ? `: ${localDecision.feedback}` : ''}`}
                   </span>

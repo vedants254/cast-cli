@@ -58,7 +58,10 @@ def _get_max_tokens_safe(model_name: str) -> int:
 class OpType(Enum):
     USER_INPUT = "user_input"
     EXEC_APPROVAL = "exec_approval"
+    PLAN_APPROVAL = "plan_approval"
+    SUBAGENT_REVIEW = "subagent_review"
     INTERRUPT = "interrupt"
+    KILL = "kill"
     UNDO = "undo"
     COMPACT = "compact"
     SHUTDOWN = "shutdown"
@@ -107,8 +110,11 @@ class Session:
         )
         self.is_running = True
         self._cancelled = asyncio.Event()
+        self._killed = False
+        self._review_queue: asyncio.Queue = asyncio.Queue()
         self.pending_approval: Optional[dict[str, Any]] = None
         self.sandbox = None
+        self._agent_task: Optional[asyncio.Task] = None
         self._running_job_ids: set[str] = set()  # HF job IDs currently executing
 
         # Session trajectory logging
@@ -134,6 +140,14 @@ class Session:
         """Signal cancellation to the running agent loop."""
         self._cancelled.set()
 
+    def kill(self) -> None:
+        """Hard kill — cancel all running tasks, force-close connections."""
+        self._cancelled.set()
+        self._killed = True
+        self.is_running = False
+        if self._agent_task and not self._agent_task.done():
+            self._agent_task.cancel()
+
     def reset_cancel(self) -> None:
         """Clear the cancellation flag before a new run."""
         self._cancelled.clear()
@@ -141,6 +155,22 @@ class Session:
     @property
     def is_cancelled(self) -> bool:
         return self._cancelled.is_set()
+
+    @property
+    def is_killed(self) -> bool:
+        return self._killed
+
+    async def wait_for_submission(self, expected_type: OpType, timeout: float = 600.0) -> dict[str, Any]:
+        """Block until a submission of the expected type arrives on the review queue."""
+        try:
+            result = await asyncio.wait_for(self._review_queue.get(), timeout=timeout)
+            return result
+        except asyncio.TimeoutError:
+            return {"approved": False, "modifications": None, "timed_out": True}
+
+    def submit_review(self, data: dict[str, Any]) -> None:
+        """Push a review response (plan approval or sub-agent review) to the review queue."""
+        self._review_queue.put_nowait(data)
 
     def update_model(self, model_name: str) -> None:
         """Switch the active model and update the context window limit."""

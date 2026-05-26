@@ -6,9 +6,7 @@ dependency. In dev mode (no OAUTH_CLIENT_ID), auth is bypassed automatically.
 
 import asyncio
 import json
-import logging
 import os
-import time
 from typing import Any
 
 import structlog
@@ -25,8 +23,10 @@ from models import (
     ApprovalRequest,
     HealthResponse,
     LLMHealthResponse,
+    PlanApprovalRequest,
     SessionInfo,
     SessionResponse,
+    SubAgentReviewRequest,
     SubmitRequest,
     TruncateRequest,
 )
@@ -353,9 +353,25 @@ async def chat_sse(
     # Submit the operation
     text = body.get("text")
     approvals = body.get("approvals")
+    plan_approval = body.get("plan_approval")
+    subagent_review = body.get("subagent_review")
 
     try:
-        if approvals:
+        if plan_approval is not None:
+            logger.info("chat.plan_approval", session_id=session_id, approved=plan_approval.get("approved"))
+            success = await session_manager.submit_plan_approval(
+                session_id,
+                approved=plan_approval.get("approved", False),
+                modifications=plan_approval.get("modifications"),
+            )
+        elif subagent_review is not None:
+            logger.info("chat.subagent_review", session_id=session_id, approved=subagent_review.get("approved"))
+            success = await session_manager.submit_subagent_review(
+                session_id,
+                approved=subagent_review.get("approved", False),
+                modifications=subagent_review.get("modifications"),
+            )
+        elif approvals:
             formatted = [
                 {
                     "tool_call_id": a["tool_call_id"],
@@ -372,7 +388,10 @@ async def chat_sse(
             success = await session_manager.submit_user_input(session_id, text)
         else:
             broadcaster.unsubscribe(sub_id)
-            raise HTTPException(status_code=400, detail="Must provide 'text' or 'approvals'")
+            raise HTTPException(
+                status_code=400,
+                detail="Must provide 'text', 'approvals', 'plan_approval', or 'subagent_review'",
+            )
 
         if not success:
             broadcaster.unsubscribe(sub_id)
@@ -389,7 +408,10 @@ async def chat_sse(
 # ---------------------------------------------------------------------------
 # Shared SSE helpers
 # ---------------------------------------------------------------------------
-_TERMINAL_EVENTS = {"turn_complete", "approval_required", "error", "interrupted", "shutdown"}
+_TERMINAL_EVENTS = {
+    "turn_complete", "approval_required", "error", "interrupted", "shutdown",
+    "plan_approval_required", "subagent_review_required",
+}
 _SSE_KEEPALIVE_SECONDS = 15
 
 
@@ -413,7 +435,12 @@ def _sse_response(broadcaster, event_queue, sub_id) -> StreamingResponse:
                 if event_type == "tool_call":
                     logger.info("sse.tool_call", tool=data.get("tool"), tool_call_id=data.get("tool_call_id"))
                 elif event_type == "tool_output":
-                    logger.info("sse.tool_output", tool=data.get("tool"), success=data.get("success"), output_len=len(str(data.get("output", ""))))
+                    logger.info(
+                        "sse.tool_output",
+                        tool=data.get("tool"),
+                        success=data.get("success"),
+                        output_len=len(str(data.get("output", ""))),
+                    )
                 elif event_type == "assistant_delta":
                     pass
                 elif event_type in _TERMINAL_EVENTS:
@@ -436,6 +463,50 @@ def _sse_response(broadcaster, event_queue, sub_id) -> StreamingResponse:
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/plan-approve/{session_id}")
+async def plan_approve(
+    session_id: str,
+    body: PlanApprovalRequest,
+    user: dict = Depends(get_current_user),
+) -> dict:
+    """Approve or request modifications to a pending plan."""
+    _check_session_access(session_id, user)
+    success = await session_manager.submit_plan_approval(
+        session_id, approved=body.approved, modifications=body.modifications
+    )
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found or inactive")
+    return {"status": "approved" if body.approved else "modified", "session_id": session_id}
+
+
+@router.post("/subagent-review/{session_id}")
+async def subagent_review(
+    session_id: str,
+    body: SubAgentReviewRequest,
+    user: dict = Depends(get_current_user),
+) -> dict:
+    """Approve or request modifications to a sub-agent result."""
+    _check_session_access(session_id, user)
+    success = await session_manager.submit_subagent_review(
+        session_id, approved=body.approved, modifications=body.modifications
+    )
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found or inactive")
+    return {"status": "approved" if body.approved else "modified", "session_id": session_id}
+
+
+@router.post("/kill/{session_id}")
+async def kill_session(
+    session_id: str, user: dict = Depends(get_current_user)
+) -> dict:
+    """Hard kill a session — cancel all tasks, close connections, remove session."""
+    _check_session_access(session_id, user)
+    success = await session_manager.kill(session_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {"status": "killed", "session_id": session_id}
 
 
 @router.get("/events/{session_id}")
@@ -527,5 +598,3 @@ async def shutdown_session(
     if not success:
         raise HTTPException(status_code=404, detail="Session not found or inactive")
     return {"status": "shutdown_requested", "session_id": session_id}
-
-

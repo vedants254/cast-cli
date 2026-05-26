@@ -275,6 +275,20 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         }
         updateSession(sessionId, updates);
       },
+      onPlanApprovalRequired: (plan, task) => {
+        setNeedsAttention(sessionId, true);
+        updateSession(sessionId, {
+          activityStatus: { type: 'waiting-plan-approval' },
+          pendingPlanApproval: { plan: plan as Array<{ id: string; content: string; status: 'pending' | 'in_progress' | 'completed' }>, task },
+        });
+      },
+      onSubAgentReviewRequired: (agent, task, result) => {
+        setNeedsAttention(sessionId, true);
+        updateSession(sessionId, {
+          activityStatus: { type: 'waiting-subagent-review' },
+          pendingSubAgentReview: { agent, task, result },
+        });
+      },
       onInterrupted: () => { /* no-op — handled by stop() caller */ },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -526,6 +540,21 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
                   }
                 }
                 return;
+              } else if (et === 'plan_approval_required') {
+                sideChannel.onPlanApprovalRequired(
+                  (event.data?.plan || []) as Array<{ id: string; content: string; status: string }>,
+                  event.data?.task as string | undefined,
+                );
+                stopReconnect();
+                return;
+              } else if (et === 'subagent_review_required') {
+                sideChannel.onSubAgentReviewRequired(
+                  (event.data?.agent as string) || '',
+                  (event.data?.task as string) || '',
+                  (event.data?.result as string) || '',
+                );
+                stopReconnect();
+                return;
               }
             } catch { /* ignore parse errors */ }
           }
@@ -668,12 +697,50 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
 
   // -- Stop (interrupt backend agent loop, keep SSE open for events) --------
   const stop = useCallback(() => {
-    // Don't call chat.stop() — keep the SSE stream open so the backend's
-    // tool_state_change(cancelled) and interrupted events reach the frontend.
-    // The stream closes naturally when the backend sends finish events.
     updateSession(sessionId, { isProcessing: false });
     apiFetch(`/api/interrupt/${sessionId}`, { method: 'POST' }).catch(() => {});
   }, [sessionId, updateSession]);
+
+  // -- Kill (hard kill — destroys session) ----------------------------------
+  const kill = useCallback(async () => {
+    updateSession(sessionId, {
+      isProcessing: false,
+      activityStatus: { type: 'killed' },
+      pendingPlanApproval: null,
+      pendingSubAgentReview: null,
+    });
+    await apiFetch(`/api/kill/${sessionId}`, { method: 'POST' }).catch(() => {});
+  }, [sessionId, updateSession]);
+
+  // -- Plan approval ----------------------------------------------------------
+  const approvePlan = useCallback(async (approved: boolean, modifications?: string) => {
+    setNeedsAttention(sessionId, false);
+    updateSession(sessionId, {
+      pendingPlanApproval: null,
+      isProcessing: true,
+      activityStatus: { type: 'thinking' },
+    });
+    await apiFetch(`/api/plan-approve/${sessionId}`, {
+      method: 'POST',
+      body: JSON.stringify({ approved, modifications: modifications || null }),
+      headers: { 'Content-Type': 'application/json' },
+    }).catch(() => {});
+  }, [sessionId, updateSession, setNeedsAttention]);
+
+  // -- Sub-agent review -------------------------------------------------------
+  const submitSubAgentReview = useCallback(async (approved: boolean, modifications?: string) => {
+    setNeedsAttention(sessionId, false);
+    updateSession(sessionId, {
+      pendingSubAgentReview: null,
+      isProcessing: true,
+      activityStatus: { type: 'thinking' },
+    });
+    await apiFetch(`/api/subagent-review/${sessionId}`, {
+      method: 'POST',
+      body: JSON.stringify({ approved, modifications: modifications || null }),
+      headers: { 'Content-Type': 'application/json' },
+    }).catch(() => {});
+  }, [sessionId, updateSession, setNeedsAttention]);
 
   // -- Edit message + regenerate from that point ----------------------------
   const editAndRegenerate = useCallback(async (messageId: string, newText: string) => {
@@ -718,6 +785,9 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
     messages: chat.messages,
     sendMessage: chat.sendMessage,
     stop,
+    kill,
+    approvePlan,
+    submitSubAgentReview,
     status: chat.status,
     undoLastTurn,
     editAndRegenerate,

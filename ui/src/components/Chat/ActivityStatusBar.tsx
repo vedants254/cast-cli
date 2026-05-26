@@ -94,7 +94,10 @@ function statusLabel(status: ActivityStatus): string {
       return base;
     }
     case 'waiting-approval': return 'Waiting for approval';
+    case 'waiting-plan-approval': return 'Reviewing plan';
+    case 'waiting-subagent-review': return 'Reviewing sub-agent results';
     case 'cancelled': return 'What should the agent do instead?';
+    case 'killed': return 'Session killed';
     default: return '';
   }
 }

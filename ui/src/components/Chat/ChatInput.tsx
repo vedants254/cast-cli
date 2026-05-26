@@ -24,6 +24,7 @@ const FALLBACK_MODELS: ModelOption[] = [
 interface ChatInputProps {
   onSend: (text: string) => void;
   onStop?: () => void;
+  onKill?: () => void;
   isProcessing?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -32,12 +33,14 @@ interface ChatInputProps {
 export default function ChatInput({
   onSend,
   onStop,
+  onKill,
   isProcessing = false,
   disabled = false,
   placeholder = 'Describe your ML task...',
 }: ChatInputProps) {
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const lastEscRef = useRef(0);
   const [models, setModels] = useState<ModelOption[]>(FALLBACK_MODELS);
   const [selectedModelId, setSelectedModelId] = useState<string>(() => {
     try { return localStorage.getItem('cast-model') || ''; } catch { return ''; }
@@ -99,8 +102,18 @@ export default function ChatInput({
         e.preventDefault();
         handleSend();
       }
+      if (e.key === 'Escape') {
+        const now = Date.now();
+        if (now - lastEscRef.current < 1500) {
+          lastEscRef.current = 0;
+          onKill?.();
+        } else {
+          lastEscRef.current = now;
+          if (isProcessing) onStop?.();
+        }
+      }
     },
-    [handleSend],
+    [handleSend, isProcessing, onStop, onKill],
   );
 
   const handleSelectModel = async (model: ModelOption) => {
@@ -122,7 +135,7 @@ export default function ChatInput({
   return (
     <div style={{ paddingBottom: 20, paddingTop: 8, position: 'relative', zIndex: 10 }}>
       <style>{`
-        .composer:focus-within { border-color: var(--border-hover) !important; box-shadow: var(--focus) !important; }
+        .composer:focus-within { border-color: var(--border-hover) !important; }
         .composer textarea::placeholder { color: var(--muted-text); opacity: 0.5; }
       `}</style>
       <div style={{ maxWidth: 840, margin: '0 auto', width: '100%', padding: '0 8px' }}>
@@ -135,8 +148,8 @@ export default function ChatInput({
             backgroundColor: 'var(--composer-bg)',
             borderRadius: 10,
             padding: '10px 12px',
-            border: '1.5px solid var(--border-hover)',
-            transition: 'box-shadow 0.15s ease, border-color 0.15s ease',
+            border: '1px solid var(--border)',
+            transition: 'border-color 0.15s ease',
           }}
         >
           <textarea
@@ -232,7 +245,6 @@ export default function ChatInput({
               transform: 'translateX(-50%)',
               marginBottom: 6,
               backgroundColor: 'var(--surface)',
-              border: '1px solid var(--border)',
               boxShadow: 'var(--shadow-2)',
               borderRadius: 8,
               minWidth: 240,

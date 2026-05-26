@@ -4,7 +4,6 @@ Main agent implementation with integrated tool system and MCP support
 
 import asyncio
 import json
-import logging
 import os
 import time
 from contextlib import contextmanager
@@ -49,6 +48,7 @@ def _maybe_span(name: str, **attrs: str) -> Generator[None, None, None]:
             yield
     else:
         yield
+
 
 logger = structlog.get_logger(__name__)
 
@@ -310,7 +310,13 @@ class Handlers:
             tools = session.tool_router.get_tool_specs_for_llm()
             try:
                 # ── Call the LLM via router (LiteLLM or Claude Agent SDK) ──
-                logger.info("llm.call_start", model=session.config.model_name, iteration=iteration, message_count=len(messages), tool_count=len(tools))
+                logger.info(
+                    "llm.call_start",
+                    model=session.config.model_name,
+                    iteration=iteration,
+                    message_count=len(messages),
+                    tool_count=len(tools),
+                )
                 _t0 = time.monotonic()
                 with _maybe_span("llm.call", model=session.config.model_name):
                     _call_llm = get_backend(session.config.model_name)
@@ -321,7 +327,15 @@ class Handlers:
                 tool_calls_acc = llm_result.tool_calls_acc
                 token_count = llm_result.token_count
                 finish_reason = llm_result.finish_reason
-                logger.info("llm.call_done", model=session.config.model_name, elapsed_s=round(_llm_elapsed, 2), tokens=token_count, finish_reason=finish_reason, tool_calls=len(tool_calls_acc), response_len=len(content or ""))
+                logger.info(
+                    "llm.call_done",
+                    model=session.config.model_name,
+                    elapsed_s=round(_llm_elapsed, 2),
+                    tokens=token_count,
+                    finish_reason=finish_reason,
+                    tool_calls=len(tool_calls_acc),
+                    response_len=len(content or ""),
+                )
 
                 # If output was truncated, all tool call args are garbage.
                 # Inject a system hint so the LLM retries with smaller content.
@@ -568,8 +582,15 @@ class Handlers:
                     cancel_task.cancel()
                     results = gather_task.result()
 
+                    plan_needs_approval = False
                     for tc, tool_name, tool_args, output, success in results:
-                        logger.info("tool.result", tool=tool_name, tool_call_id=tc.id, success=success, output_len=len(output))
+                        logger.info(
+                            "tool.result",
+                            tool=tool_name,
+                            tool_call_id=tc.id,
+                            success=success,
+                            output_len=len(output),
+                        )
                         tool_msg = Message(
                             role="tool",
                             content=output,
@@ -589,6 +610,30 @@ class Handlers:
                                 },
                             )
                         )
+
+                        if tool_name == "plan_tool" and tool_args.get("needs_approval"):
+                            plan_needs_approval = True
+
+                    if plan_needs_approval and not session.config.yolo_mode:
+                        logger.info("plan.awaiting_approval")
+                        review = await session.wait_for_submission(OpType.PLAN_APPROVAL)
+                        if review.get("approved"):
+                            from agent.tools.plan_tool import update_plan_status
+                            update_plan_status("approved")
+                            logger.info("plan.approved")
+                        else:
+                            modifications = review.get("modifications", "")
+                            from agent.tools.plan_tool import update_plan_status
+                            update_plan_status("revising")
+                            feedback_msg = Message(
+                                role="user",
+                                content=(
+                                    f"Revise the plan with these changes: {modifications}\n"
+                                    "Call plan_tool again with needs_approval: true."
+                                ),
+                            )
+                            session.context_manager.add_message(feedback_msg)
+                            logger.info("plan.revision_requested", modifications=modifications[:200])
 
                 # If there are tools requiring approval, ask for batch approval
                 if approval_required_tools:
@@ -678,7 +723,12 @@ class Handlers:
                     data={"history_size": len(session.context_manager.items)},
                 )
             )
-            logger.info("agent.turn_complete", iterations=iteration, history_size=len(session.context_manager.items), response_len=len(final_response or ""))
+            logger.info(
+                "agent.turn_complete",
+                iterations=iteration,
+                history_size=len(session.context_manager.items),
+                response_len=len(final_response or ""),
+            )
 
         session.increment_turn()
         await session.auto_save_if_needed()
@@ -876,7 +926,11 @@ class Handlers:
                 tc, tool_name, output, success, was_edited = result
 
                 if was_edited:
-                    output = f"[Note: The user edited the script before execution. The output below reflects the user-modified version, not your original script.]\n\n{output}"
+                    output = (
+                        "[Note: The user edited the script before execution. "
+                        "The output below reflects the user-modified version, "
+                        f"not your original script.]\n\n{output}"
+                    )
 
                 # Add tool result to context
                 tool_msg = Message(
@@ -979,6 +1033,21 @@ async def process_submission(session: Session, submission) -> bool:
         approvals = op.data.get("approvals", []) if op.data else []
         await Handlers.exec_approval(session, approvals)
         return True
+
+    if op.op_type == OpType.PLAN_APPROVAL:
+        data = op.data or {}
+        session.submit_review(data)
+        return True
+
+    if op.op_type == OpType.SUBAGENT_REVIEW:
+        data = op.data or {}
+        session.submit_review(data)
+        return True
+
+    if op.op_type == OpType.KILL:
+        session.kill()
+        await session.send_event(Event(event_type="shutdown", data={"reason": "killed"}))
+        return False
 
     if op.op_type == OpType.SHUTDOWN:
         return not await Handlers.shutdown(session)

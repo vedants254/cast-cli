@@ -14,3 +14,4 @@ class ToolResult(TypedDict, total=False):
     totalResults: int
     resultsShared: int
     isError: bool
+    needs_approval: bool

@@ -1,7 +1,6 @@
 """Session manager for handling multiple concurrent agent sessions."""
 
 import asyncio
-import logging
 import os
 import time
 import uuid
@@ -240,7 +239,13 @@ class SessionManager:
                 hf_token=hf_token,
             )
             elapsed = _time.monotonic() - t0
-            logger.info("session.initialized", session_id=session_id, elapsed_s=round(elapsed, 2), model=self.config.model_name, tool_count=len(tool_router.get_tool_specs_for_llm()))
+            logger.info(
+                "session.initialized",
+                session_id=session_id,
+                elapsed_s=round(elapsed, 2),
+                model=self.config.model_name,
+                tool_count=len(tool_router.get_tool_specs_for_llm()),
+            )
             return tool_router, session
 
         tool_router, session = await asyncio.to_thread(_create_session_sync)
@@ -310,8 +315,17 @@ class SessionManager:
                             submission_queue.get(), timeout=1.0
                         )
                         agent_session.is_processing = True
-                        op_type = submission.operation.op_type.value if hasattr(submission.operation.op_type, "value") else str(submission.operation.op_type)
-                        logger.info("agent.submission_start", session_id=session_id, op_type=op_type, submission_id=submission.id)
+                        op_type = (
+                            submission.operation.op_type.value
+                            if hasattr(submission.operation.op_type, "value")
+                            else str(submission.operation.op_type)
+                        )
+                        logger.info(
+                            "agent.submission_start",
+                            session_id=session_id,
+                            op_type=op_type,
+                            submission_id=submission.id,
+                        )
                         t0 = time.monotonic()
                         try:
                             should_continue = await process_submission(
@@ -320,7 +334,13 @@ class SessionManager:
                         finally:
                             elapsed = time.monotonic() - t0
                             agent_session.is_processing = False
-                            logger.info("agent.submission_done", session_id=session_id, op_type=op_type, elapsed_s=round(elapsed, 2), context_items=len(session.context_manager.items))
+                            logger.info(
+                                "agent.submission_done",
+                                session_id=session_id,
+                                op_type=op_type,
+                                elapsed_s=round(elapsed, 2),
+                                context_items=len(session.context_manager.items),
+                            )
                         if not should_continue:
                             break
                     except asyncio.TimeoutError:
@@ -382,6 +402,57 @@ class SessionManager:
         if not agent_session or not agent_session.is_active:
             return False
         agent_session.session.cancel()
+        return True
+
+    async def kill(self, session_id: str) -> bool:
+        """Hard kill — cancel agent task, close connections, remove session."""
+        async with self._lock:
+            agent_session = self.sessions.get(session_id)
+        if not agent_session:
+            return False
+
+        agent_session.session.kill()
+        logger.info("session.killed", session_id=session_id)
+
+        await self._cleanup_sandbox(agent_session.session)
+
+        if agent_session.task and not agent_session.task.done():
+            agent_session.task.cancel()
+            try:
+                await asyncio.wait_for(agent_session.task, timeout=3.0)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                pass
+
+        async with self._lock:
+            self.sessions.pop(session_id, None)
+
+        asyncio.create_task(_deactivate_session(session_id))
+        return True
+
+    async def submit_plan_approval(
+        self, session_id: str, approved: bool, modifications: str | None = None
+    ) -> bool:
+        """Submit plan approval or modification request."""
+        agent_session = self.sessions.get(session_id)
+        if not agent_session or not agent_session.is_active:
+            return False
+        agent_session.session.submit_review({
+            "approved": approved,
+            "modifications": modifications,
+        })
+        return True
+
+    async def submit_subagent_review(
+        self, session_id: str, approved: bool, modifications: str | None = None
+    ) -> bool:
+        """Submit sub-agent review approval or modification request."""
+        agent_session = self.sessions.get(session_id)
+        if not agent_session or not agent_session.is_active:
+            return False
+        agent_session.session.submit_review({
+            "approved": approved,
+            "modifications": modifications,
+        })
         return True
 
     async def undo(self, session_id: str) -> bool:

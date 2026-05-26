@@ -23,6 +23,8 @@ export interface SideChannelCallbacks {
   onUndoComplete: () => void;
   onCompacted: (oldTokens: number, newTokens: number) => void;
   onPlanUpdate: (plan: Array<{ id: string; content: string; status: string }>) => void;
+  onPlanApprovalRequired: (plan: Array<{ id: string; content: string; status: string }>, task?: string) => void;
+  onSubAgentReviewRequired: (agent: string, task: string, result: string) => void;
   onToolLog: (tool: string, log: string) => void;
   onConnectionChange: (connected: boolean) => void;
   onSessionDead: (sessionId: string) => void;
@@ -126,6 +128,29 @@ function createEventToChunkStream(sideChannel: SideChannelCallbacks): TransformS
             (event.data?.plan as Array<{ id: string; content: string; status: string }>) || [],
           );
           break;
+
+        case 'plan_approval_required': {
+          endTextPart(controller);
+          controller.enqueue({ type: 'finish-step' });
+          controller.enqueue({ type: 'finish', finishReason: 'stop' });
+          sideChannel.onPlanApprovalRequired(
+            (event.data?.plan as Array<{ id: string; content: string; status: string }>) || [],
+            event.data?.task as string | undefined,
+          );
+          break;
+        }
+
+        case 'subagent_review_required': {
+          endTextPart(controller);
+          controller.enqueue({ type: 'finish-step' });
+          controller.enqueue({ type: 'finish', finishReason: 'stop' });
+          sideChannel.onSubAgentReviewRequired(
+            (event.data?.agent as string) || '',
+            (event.data?.task as string) || '',
+            (event.data?.result as string) || '',
+          );
+          break;
+        }
 
         case 'tool_log':
           sideChannel.onToolLog(

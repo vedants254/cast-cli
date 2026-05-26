@@ -218,10 +218,10 @@ export default function WelcomeScreen() {
       {/* Setup card */}
       <div style={{
         width: '100%', maxWidth: 500,
-        backgroundColor: 'var(--surface)', border: '1px solid var(--border)',
+        backgroundColor: 'var(--surface)',
         borderRadius: 12, overflow: 'hidden', boxShadow: 'var(--shadow-1)',
       }}>
-        <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px 20px' }}>
           <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
             Get started
           </span>
@@ -232,15 +232,15 @@ export default function WelcomeScreen() {
         ) : inIframe ? (
           <>
             <SetupStep stepNumber={1} title="Join ML Agent Explorers" description="Get access to GPUs, APIs, and Hub resources." status={isOrgMember ? 'completed' : 'active'} actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
-            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
             <SetupStep stepNumber={2} title="Open cast" description="Open the agent in a full browser tab." status={isOrgMember ? 'active' : 'locked'} lockedReason="Join the organization first." actionLabel="Open" actionIcon={<ArrowSquareOut size={16} />} actionHref={spaceHost} />
           </>
         ) : (
           <>
             <SetupStep stepNumber={1} title="Sign in with Hugging Face" description="Authenticate to access GPU resources and model APIs." status={signInStatus} actionLabel="Sign in" actionIcon={<SignIn size={16} />} onAction={() => triggerLogin()} />
-            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
             <SetupStep stepNumber={2} title="Join ML Agent Explorers" description="Get access to GPUs, inference APIs, and Hub resources." status={joinOrgStatus} lockedReason="Sign in first to continue." actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
-            <div style={{ borderTop: '1px solid var(--border)' }} />
+            <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
             <SetupStep stepNumber={3} title="Launch Session" description="Start an AI agent session for ML engineering." status={startStatus} lockedReason="Complete the steps above first." actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
           </>
         )}

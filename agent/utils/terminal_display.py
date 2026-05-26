@@ -76,8 +76,8 @@ def print_init_done(tool_count: int = 0) -> None:
     import time
     f = _console.file
     # Overwrite the "Tools: loading..." line with actual count
-    f.write(f"\033[A\033[A\033[A\033[K")  # Move up 3 lines (blank + help + blank) then up to tools line
-    f.write(f"\033[A\033[K")
+    f.write("\033[A\033[A\033[A\033[K")  # Move up 3 lines (blank + help + blank) then up to tools line
+    f.write("\033[A\033[K")
     gold = "\033[38;2;180;140;40m"
     reset = "\033[0m"
     tool_text = f"{_I}  Tools: {tool_count} loaded"
@@ -238,7 +238,9 @@ def print_tool_log(tool: str, log: str) -> None:
 # ── Messages ───────────────────────────────────────────────────────────
 
 def print_markdown(text: str) -> None:
-    import io, time, random
+    import io
+    import random
+    import time
     from rich.padding import Padding
 
     _console.print()
@@ -320,12 +322,18 @@ def print_yolo_approve(count: int) -> None:
 HELP_TEXT = f"""\
 {_I}[bold]Commands[/bold]
 {_I}  [cyan]/help[/cyan]            Show this help
+{_I}  [cyan]/plan[/cyan]            Show current plan
 {_I}  [cyan]/undo[/cyan]            Undo last turn
 {_I}  [cyan]/compact[/cyan]         Compact context window
 {_I}  [cyan]/model[/cyan] [id]      Show available models or switch
 {_I}  [cyan]/yolo[/cyan]            Toggle auto-approve mode
 {_I}  [cyan]/status[/cyan]          Current model & turn count
-{_I}  [cyan]/quit[/cyan]            Exit"""
+{_I}  [cyan]/kill[/cyan]            Hard kill the current session
+{_I}  [cyan]/quit[/cyan]            Exit
+{_I}
+{_I}[bold]Shortcuts[/bold]
+{_I}  [dim]Ctrl+C[/dim]            Interrupt current turn
+{_I}  [dim]Ctrl+C ×2[/dim]         Hard kill + exit"""
 
 
 def print_help() -> None:
@@ -337,7 +345,7 @@ def print_help() -> None:
 # ── Plan display ───────────────────────────────────────────────────────
 
 def format_plan_display() -> str:
-    """Format the current plan for display."""
+    """Format the current plan for display, reading from .cast/plan.md."""
     from agent.tools.plan_tool import get_current_plan
 
     plan = get_current_plan()
@@ -365,6 +373,37 @@ def print_plan() -> None:
     plan_str = format_plan_display()
     if plan_str:
         _console.print(plan_str)
+    else:
+        _console.print(f"{_I}[dim]No active plan.[/dim]")
+
+
+def print_plan_approval(plan: list[dict]) -> None:
+    """Display plan with approval prompt."""
+    _console.print()
+    _console.print(f"{_I}[bold]Plan:[/bold]")
+    for t in plan:
+        s = t.get("status", "pending")
+        content = t.get("content", "")
+        if s == "completed":
+            _console.print(f"{_I}  [green]✓[/green] [dim]{content}[/dim]")
+        elif s == "in_progress":
+            _console.print(f"{_I}  [yellow]▸[/yellow] {content}")
+        else:
+            _console.print(f"{_I}  [dim]○ {content}[/dim]")
+    _console.print()
+    _console.print(f"{_I}[bold yellow]\\[a][/bold yellow] approve  [bold yellow]\\[m][/bold yellow] modify")
+
+
+def print_subagent_review(agent_name: str, task: str, result: str) -> None:
+    """Display sub-agent result with review prompt."""
+    _console.print()
+    _console.print(f"{_I}[bold]{agent_name}[/bold] completed:")
+    for line in result.split("\n")[:20]:
+        _console.print(f"{_I}  [dim]{line}[/dim]")
+    if result.count("\n") > 20:
+        _console.print(f"{_I}  [dim]... ({result.count(chr(10)) - 20} more lines)[/dim]")
+    _console.print()
+    _console.print(f"{_I}[bold yellow]\\[a][/bold yellow] approve  [bold yellow]\\[m][/bold yellow] modify")
 
 
 # ── Formatting for plan_tool output (used by plan_tool handler) ────────

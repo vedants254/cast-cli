@@ -230,7 +230,7 @@ export default function CodePanel() {
       {/* Header */}
       <div style={{
         height: 60, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '0 16px', borderBottom: '1px solid var(--border)', flexShrink: 0,
+        padding: '0 16px', flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
           {panelData ? (
@@ -356,8 +356,8 @@ export default function CodePanel() {
 
       {/* Plan display */}
       {plan && plan.length > 0 && (
-        <div style={{ borderTop: '1px solid var(--border)', backgroundColor: 'var(--plan-bg)', maxHeight: '30%', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ backgroundColor: 'var(--plan-bg)', maxHeight: '30%', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.7rem' }}>
               CURRENT PLAN
             </span>
