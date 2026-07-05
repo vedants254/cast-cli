@@ -40,10 +40,10 @@ from agent.utils.terminal_display import (
     print_markdown,
     print_plan,
     print_plan_approval,
+    print_plan_update,
     print_subagent_review,
     print_tool_call,
     print_tool_log,
-    print_tool_output,
     print_turn_complete,
     print_yolo_approve,
 )
@@ -308,15 +308,10 @@ async def event_listener(
                 if tool_name:
                     last_tool_name[0] = tool_name
                     # Skip printing research tool_call — the tool_log handler shows it
-                    if tool_name != "research":
+                    if tool_name not in ("research", "plan_tool"):
                         args_str = json.dumps(arguments)[:80]
                         print_tool_call(tool_name, args_str)
             elif event.event_type == "tool_output":
-                output = event.data.get("output", "") if event.data else ""
-                success = event.data.get("success", False) if event.data else False
-                # Only show output for plan_tool — everything else is noise
-                if last_tool_name[0] == "plan_tool" and output:
-                    print_tool_output(output, success, truncate=False)
                 shimmer.start()
             elif event.event_type == "turn_complete":
                 shimmer.stop()
@@ -653,7 +648,8 @@ async def event_listener(
                 console.print()  # spacing after approval
             elif event.event_type == "plan_update":
                 shimmer.stop()
-                print_plan()
+                plan_data = event.data.get("plan", []) if event.data else []
+                print_plan_update(plan_data)
 
             elif event.event_type == "plan_approval_required":
                 shimmer.stop()
@@ -1195,20 +1191,20 @@ async def headless_main(
             arguments = event.data.get("arguments", {}) if event.data else {}
             if tool_name:
                 _hl_last_tool[0] = tool_name
-                if tool_name != "research":
+                if tool_name not in ("research", "plan_tool"):
                     args_str = json.dumps(arguments)[:80]
                     print_tool_call(tool_name, args_str)
         elif event.event_type == "tool_output":
-            output = event.data.get("output", "") if event.data else ""
-            success = event.data.get("success", False) if event.data else False
-            if _hl_last_tool[0] == "plan_tool" and output:
-                print_tool_output(output, success, truncate=False)
             shimmer.start()
         elif event.event_type == "tool_log":
             tool = event.data.get("tool", "") if event.data else ""
             log = event.data.get("log", "") if event.data else ""
             if log:
                 print_tool_log(tool, log)
+        elif event.event_type == "plan_update":
+            shimmer.stop()
+            plan_data = event.data.get("plan", []) if event.data else []
+            print_plan_update(plan_data)
         elif event.event_type == "approval_required":
             # Auto-approve everything in headless mode (safety net if yolo_mode
             # didn't prevent the approval event for some reason)
@@ -1331,6 +1327,13 @@ def _get_version() -> str:
     return "1.0.0"
 
 
+def _run_server_command(host: str, port: int, reload: bool = False) -> None:
+    """Run the packaged FastAPI web app."""
+    import uvicorn
+
+    uvicorn.run("app.main:app", host=host, port=port, reload=reload)
+
+
 def cli():
     """Entry point for the cast CLI command."""
     import logging as _logging
@@ -1363,6 +1366,11 @@ def cli():
         "action", choices=["login", "logout", "status"], nargs="?", default="status",
     )
 
+    serve_parser = subparsers.add_parser("serve", help="Run the web backend and packaged frontend")
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host")
+    serve_parser.add_argument("--port", type=int, default=8000, help="Bind port")
+    serve_parser.add_argument("--reload", action="store_true", help="Enable uvicorn reload")
+
     subparsers.add_parser("version", help="Print version and exit")
 
     parser.add_argument("prompt", nargs="?", default=None, help="Run headlessly with this prompt")
@@ -1371,6 +1379,9 @@ def cli():
 
     if args.command == "copilot":
         _run_copilot_command(args.action)
+        return
+    if args.command == "serve":
+        _run_server_command(args.host, args.port, args.reload)
         return
     if args.command == "version":
         print(f"cast {_get_version()}")

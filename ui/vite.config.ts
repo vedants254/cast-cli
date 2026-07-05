@@ -25,7 +25,8 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist',
+    outDir: '../app/static',
+    emptyOutDir: true,
     sourcemap: false,
   },
 })

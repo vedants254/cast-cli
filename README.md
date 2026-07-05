@@ -24,23 +24,24 @@ cd cast
 # Backend
 cp .env.example .env   # fill in API keys
 uv sync
-cd app && uvicorn main:app --reload --port 8000
+uv run cast serve --reload --port 8000
 
 # Frontend (separate terminal)
 cd ui && npm install && npm run dev
 ```
 
-Open http://localhost:5173 — the Vite dev server proxies `/api` and `/auth` to the backend.
+Open http://localhost:5176 — the Vite dev server proxies `/api` and `/auth` to the backend.
 
-### Docker Compose
+### Install as a CLI package
 
 ```bash
-cp .env.example .env
-docker compose up --build
+uv build
+uv tool install dist/cast-*.whl
+cast --help
+cast serve --port 8000
 ```
 
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
+`cast` runs the terminal agent. `cast serve` runs the FastAPI backend and serves the packaged frontend build when `app/static` exists.
 
 ### Environment variables
 
@@ -53,7 +54,9 @@ HF_TOKEN=hf_...
 OAUTH_CLIENT_ID=...
 OAUTH_CLIENT_SECRET=...
 OPENID_PROVIDER_URL=https://huggingface.co
-HF_OAUTH_ORG_ID=...             # restrict access to an org
+HF_OAUTH_ORG_ID=...             # request access to a specific org during OAuth
+HF_OAUTH_ORG_NAME=...           # require membership in this org before sessions
+HF_OAUTH_ORG_JOIN_URL=...       # optional join/share URL shown in the UI
 ```
 
 ## Model providers
@@ -88,14 +91,15 @@ modal secret create cast-secrets \
     OAUTH_CLIENT_ID=... \
     OAUTH_CLIENT_SECRET=... \
     OPENID_PROVIDER_URL=https://huggingface.co \
-    HF_OAUTH_ORG_ID=...
+    HF_OAUTH_ORG_ID=... \
+    HF_OAUTH_ORG_NAME=... \
+    HF_OAUTH_ORG_JOIN_URL=...
 ```
 
 ### 3. Build the frontend
 
 ```bash
 cd ui && npm install && npm run build
-cd .. && rm -rf static && cp -r ui/dist static
 ```
 
 ### 4. Deploy
@@ -111,7 +115,7 @@ Modal prints a public URL. Register `<url>/auth/callback` as the OAuth redirect 
 ```
 User (browser)
     │
-    ├── React UI (ui/)           Vite + MUI + Zustand
+    ├── React UI (ui/)           Vite + Radix + Zustand
     │   ├── SSEChatTransport     streams agent events → UI chunks
     │   └── useChat (Vercel AI)  message state management
     │
@@ -154,10 +158,7 @@ cast/
 ├── agent/          Agent core (agent_loop.py, tools/, prompts/)
 ├── ui/             React frontend (src/, vite.config.ts)
 ├── configs/        Agent config (main_agent_config.json)
-├── deploy.py       Modal deployment entry point
-├── docker-compose.yml
-├── Dockerfile.api
-└── Dockerfile.ui
+└── deploy.py       Modal deployment entry point
 ```
 
 ## Contributing

@@ -20,6 +20,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 OAUTH_CLIENT_ID = os.environ.get("OAUTH_CLIENT_ID", "")
 OAUTH_CLIENT_SECRET = os.environ.get("OAUTH_CLIENT_SECRET", "")
 OPENID_PROVIDER_URL = os.environ.get("OPENID_PROVIDER_URL", "https://huggingface.co")
+HF_OAUTH_ORG_ID = os.environ.get("HF_OAUTH_ORG_ID", "").strip()
+HF_OAUTH_ORG_NAME = os.environ.get("HF_OAUTH_ORG_NAME", "").strip()
+HF_OAUTH_ORG_JOIN_URL = os.environ.get("HF_OAUTH_ORG_JOIN_URL", "").strip()
 
 # In-memory OAuth state store with expiry (5 min TTL)
 _OAUTH_STATE_TTL = 300
@@ -92,10 +95,9 @@ async def oauth_login(request: Request) -> RedirectResponse:
         "scope": "openid profile read-repos write-repos manage-repos inference-api jobs",
         "response_type": "code",
         "state": state,
-        "orgIds": os.environ.get(
-            "HF_OAUTH_ORG_ID", "698dbf55845d85df163175f1"
-        ),  # ml-agent-explorers
     }
+    if HF_OAUTH_ORG_ID:
+        params["orgIds"] = HF_OAUTH_ORG_ID
     auth_url = f"{OPENID_PROVIDER_URL}/oauth/authorize?{urlencode(params)}"
 
     return RedirectResponse(url=auth_url)
@@ -184,6 +186,17 @@ async def auth_status() -> dict:
     return {"auth_enabled": AUTH_ENABLED}
 
 
+@router.get("/config")
+async def auth_config() -> dict:
+    """Return public auth and onboarding configuration for the frontend."""
+    return {
+        "auth_enabled": AUTH_ENABLED,
+        "org_required": bool(HF_OAUTH_ORG_NAME),
+        "org_name": HF_OAUTH_ORG_NAME,
+        "org_join_url": HF_OAUTH_ORG_JOIN_URL,
+    }
+
+
 @router.get("/me")
 async def get_me(user: dict = Depends(get_current_user)) -> dict:
     """Get current user info. Returns the authenticated user or dev user.
@@ -193,18 +206,15 @@ async def get_me(user: dict = Depends(get_current_user)) -> dict:
     return user
 
 
-ORG_NAME = "ml-agent-explorers"
-
-
 @router.get("/org-membership")
 async def org_membership(
     request: Request, user: dict = Depends(get_current_user)
 ) -> dict:
-    """Check if the authenticated user belongs to the ml-agent-explorers org."""
-    if not AUTH_ENABLED:
-        return {"is_member": True}
+    """Check if the authenticated user belongs to the configured HF org."""
+    if not AUTH_ENABLED or not HF_OAUTH_ORG_NAME:
+        return {"is_member": True, "required": False}
     token = request.cookies.get("hf_access_token") or ""
     if not token:
-        return {"is_member": False}
-    is_member = await check_org_membership(token, ORG_NAME)
-    return {"is_member": is_member}
+        return {"is_member": False, "required": True}
+    is_member = await check_org_membership(token, HF_OAUTH_ORG_NAME)
+    return {"is_member": is_member, "required": True}

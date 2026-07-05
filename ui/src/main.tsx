@@ -18,8 +18,8 @@ function Root() {
   const themeMode = useLayoutStore((s) => s.themeMode);
 
   useEffect(() => {
-    if (themeMode === 'light') {
-      document.documentElement.dataset.theme = 'light';
+    if (themeMode === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
     } else {
       delete document.documentElement.dataset.theme;
     }

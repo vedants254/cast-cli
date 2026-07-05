@@ -1,7 +1,49 @@
 @import "tailwindcss";
 
-/* ── Dark theme (default) ── */
+/* ── Light theme (default) ── */
 :root {
+  --bg: #F8FAFC;
+  --panel: #EEF2F7;
+  --surface: #FFFFFF;
+  --text: #101828;
+  --muted-text: #667085;
+  --accent: #0D9488;
+  --accent-light: #14B8A6;
+  --accent-weak: rgba(13, 148, 136, 0.09);
+  --accent-yellow: #B45309;
+  --accent-yellow-weak: rgba(180, 83, 9, 0.1);
+  --accent-green: #047857;
+  --accent-red: #B42318;
+  --shadow-1: 0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.1);
+  --shadow-2: 0 8px 24px rgba(16,24,40,0.12);
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --focus: 0 0 0 3px rgba(13, 148, 136, 0.16);
+  --border: #D0D5DD;
+  --border-hover: #98A2B3;
+  --code-bg: #F1F5F9;
+  --tool-bg: #F8FAFC;
+  --tool-border: #D0D5DD;
+  --hover-bg: rgba(15, 23, 42, 0.05);
+  --composer-bg: #FFFFFF;
+  --msg-gradient: linear-gradient(180deg, rgba(15,23,42,0.02), transparent);
+  --body-gradient: #F8FAFC;
+  --scrollbar-thumb: #CBD5E1;
+  --success-icon: #047857;
+  --error-icon: #B42318;
+  --clickable-text: #0F766E;
+  --clickable-underline: rgba(13, 148, 136, 0.28);
+  --code-panel-bg: #F1F5F9;
+  --tab-active-bg: rgba(13, 148, 136, 0.08);
+  --tab-active-border: rgba(13, 148, 136, 0.2);
+  --tab-hover-bg: rgba(15,23,42,0.04);
+  --tab-close-hover: rgba(15,23,42,0.06);
+  --plan-bg: #F1F5F9;
+  --heading-text: #0F172A;
+}
+
+/* ── Dark theme ── */
+[data-theme='dark'] {
   --bg: #09090B;
   --panel: #111113;
   --surface: #18181B;
@@ -40,48 +82,6 @@
   --tab-close-hover: rgba(255,255,255,0.06);
   --plan-bg: rgba(0,0,0,0.2);
   --heading-text: #FAFAFA;
-}
-
-/* ── Light theme ── */
-[data-theme='light'] {
-  --bg: #FFFFFF;
-  --panel: #F4F4F5;
-  --surface: #FAFAFA;
-  --text: #18181B;
-  --muted-text: #71717A;
-  --accent: #18181B;
-  --accent-light: #27272A;
-  --accent-weak: rgba(0, 0, 0, 0.04);
-  --accent-yellow: #18181B;
-  --accent-yellow-weak: rgba(0, 0, 0, 0.04);
-  --accent-green: #059669;
-  --accent-red: #DC2626;
-  --shadow-1: 0 1px 2px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.03);
-  --shadow-2: 0 4px 16px rgba(0,0,0,0.08);
-  --radius-lg: 12px;
-  --radius-md: 8px;
-  --focus: 0 0 0 2px rgba(0, 0, 0, 0.1);
-  --border: #E4E4E7;
-  --border-hover: #D4D4D8;
-  --code-bg: #F4F4F5;
-  --tool-bg: #F4F4F5;
-  --tool-border: #E4E4E7;
-  --hover-bg: rgba(0,0,0,0.03);
-  --composer-bg: #FFFFFF;
-  --msg-gradient: linear-gradient(180deg, rgba(0,0,0,0.01), transparent);
-  --body-gradient: #FFFFFF;
-  --scrollbar-thumb: #D4D4D8;
-  --success-icon: #059669;
-  --error-icon: #DC2626;
-  --clickable-text: #18181B;
-  --clickable-underline: rgba(0,0,0,0.15);
-  --code-panel-bg: #FAFAFA;
-  --tab-active-bg: rgba(0,0,0,0.04);
-  --tab-active-border: #E4E4E7;
-  --tab-hover-bg: rgba(0,0,0,0.02);
-  --tab-close-hover: rgba(0,0,0,0.05);
-  --plan-bg: #F4F4F5;
-  --heading-text: #09090B;
 }
 
 /* ── Base ── */

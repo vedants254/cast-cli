@@ -24,6 +24,11 @@ from claude_code_sdk import (
 logger = logging.getLogger(__name__)
 
 
+def _format_thinking_log(thinking: str) -> str:
+    """Report thinking progress without exposing private reasoning text."""
+    return "thinking..."
+
+
 def _model_from_id(model_id: str) -> str | None:
     """Extract Claude model name from our model ID format.
 
@@ -105,7 +110,16 @@ async def run_sdk_agent(session, prompt: str) -> str | None:
                         )
 
                     elif isinstance(block, ThinkingBlock):
-                        pass
+                        thinking = getattr(block, "thinking", "") or ""
+                        await session.send_event(
+                            Event(
+                                event_type="tool_log",
+                                data={
+                                    "tool": "claude_code",
+                                    "log": _format_thinking_log(thinking),
+                                },
+                            )
+                        )
 
                 if session.stream:
                     await session.send_event(

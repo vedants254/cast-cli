@@ -262,7 +262,7 @@ export default function AppLayout() {
           </button>
 
           <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.04em', fontSize: '1.35rem' }}>
+            <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, color: 'var(--text)', letterSpacing: 0, fontSize: '1.35rem' }}>
               cast
             </span>
           </div>

@@ -70,7 +70,10 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["agent*"]
+include = ["agent*", "app*"]
+
+[tool.setuptools.package-data]
+app = ["static/**/*"]
 
 [tool.uv]
 package = true

@@ -95,14 +95,6 @@ app.add_middleware(
 app.include_router(agent_router)
 app.include_router(auth_router)
 
-# Serve static files (frontend build) in production
-static_path = Path(__file__).parent.parent / "static"
-if static_path.exists():
-    app.mount("/", StaticFiles(directory=str(static_path), html=True), name="static")
-    logger.info(f"Serving static files from {static_path}")
-else:
-    logger.info("No static directory found, running in API-only mode")
-
 
 @app.get("/api")
 async def api_root():
@@ -112,6 +104,15 @@ async def api_root():
         "version": "1.0.0",
         "docs": "/docs",
     }
+
+
+# Serve static files (frontend build) in production.
+static_path = Path(__file__).parent / "static"
+if static_path.exists():
+    app.mount("/", StaticFiles(directory=str(static_path), html=True), name="static")
+    logger.info("Serving static files from %s", static_path)
+else:
+    logger.info("No static directory found, running in API-only mode")
 
 
 if __name__ == "__main__":

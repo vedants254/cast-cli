@@ -32,10 +32,10 @@ function WelcomeGreeting() {
     <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ paddingBottom: 80 }}>
       <h1 style={{
         fontFamily: '"Nippo", sans-serif',
-        fontSize: 'clamp(1.8rem, 4vw, 2.4rem)',
+        fontSize: '2.2rem',
         color: 'var(--heading-text, var(--text))',
         fontWeight: 700,
-        letterSpacing: '-0.03em',
+        letterSpacing: 0,
         margin: 0,
         lineHeight: 1.15,
       }}>

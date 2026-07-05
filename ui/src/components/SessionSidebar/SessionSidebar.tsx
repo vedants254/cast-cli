@@ -95,7 +95,7 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg)' }}>
       {/* Header */}
       <div style={{ padding: '20px 16px 6px' }}>
-        <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, fontSize: '1.1rem', color: 'var(--text)', letterSpacing: '-0.04em' }}>cast</span>
+        <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, fontSize: '1.1rem', color: 'var(--text)', letterSpacing: 0 }}>cast</span>
       </div>
 
       <div style={{ padding: '4px 16px 8px' }}>

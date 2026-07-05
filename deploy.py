@@ -14,7 +14,7 @@ Secrets come from a single ``modal.Secret`` named ``cast-secrets``::
         ANTHROPIC_API_KEY=... HF_TOKEN=... \
         OAUTH_CLIENT_ID=... OAUTH_CLIENT_SECRET=... \
         OPENID_PROVIDER_URL=https://huggingface.co \
-        HF_OAUTH_ORG_ID=698dbf55845d85df163175f1
+        HF_OAUTH_ORG_ID=... HF_OAUTH_ORG_NAME=... HF_OAUTH_ORG_JOIN_URL=...
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from pathlib import Path
 import modal
 
 PROJECT_ROOT = Path(__file__).parent
-STATIC_DIR = PROJECT_ROOT / "static"
+STATIC_DIR = PROJECT_ROOT / "app" / "static"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -42,7 +42,7 @@ image = (
 )
 
 if STATIC_DIR.exists():
-    image = image.add_local_dir(STATIC_DIR, "/root/static")
+    image = image.add_local_dir(STATIC_DIR, "/root/app/static")
 
 app = modal.App("cast")
 secrets = [modal.Secret.from_name("cast-secrets")]

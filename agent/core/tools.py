@@ -257,6 +257,24 @@ class ToolRouter:
         For MCP tools, converts the CallToolResult content blocks to a string.
         For built-in tools, calls their handler directly.
         """
+        if tool_name == "hf_jobs":
+            operation = str(arguments.get("operation", "")).lower()
+            if operation in {"run", "uv", "scheduled run", "scheduled uv"}:
+                if session is not None and not getattr(session, "recipe_selection", None):
+                    return (
+                        "Run recipe_select before launching hf_jobs so the training "
+                        "recipe is explicitly chosen and bounded.",
+                        False,
+                    )
+                if session is not None and not getattr(
+                    session, "recipe_selection_validated", False
+                ):
+                    return (
+                        "Run recipe_validate before launching hf_jobs so the selected "
+                        "recipe and tested script are validated.",
+                        False,
+                    )
+
         # Check if this is a built-in tool with a handler
         tool = self.tools.get(tool_name)
         if tool and tool.handler:

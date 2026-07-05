@@ -2,11 +2,10 @@
 Terminal display utilities — rich-powered CLI formatting.
 """
 
-from typing import Literal, cast
-
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.padding import Padding
 from rich.theme import Theme
 
 _THEME = Theme({
@@ -73,7 +72,6 @@ def print_banner(model: str | None = None, hf_user: str | None = None) -> None:
 # ── Init progress ──────────────────────────────────────────────────────
 
 def print_init_done(tool_count: int = 0) -> None:
-    import time
     f = _console.file
     # Overwrite the "Tools: loading..." line with actual count
     f.write("\033[A\033[A\033[A\033[K")  # Move up 3 lines (blank + help + blank) then up to tools line
@@ -81,11 +79,7 @@ def print_init_done(tool_count: int = 0) -> None:
     gold = "\033[38;2;180;140;40m"
     reset = "\033[0m"
     tool_text = f"{_I}  Tools: {tool_count} loaded"
-    for ch in tool_text:
-        f.write(f"{gold}{ch}{reset}")
-        f.flush()
-        time.sleep(0.012)
-    f.write("\n\n")
+    f.write(f"{gold}{tool_text}{reset}\n\n")
     # Reprint the help line
     f.write(f"{_I}\033[38;2;255;200;80m/help for commands · /model to switch · /quit to exit{reset}\n\n")
     # Ready message — minimal padding
@@ -96,17 +90,10 @@ def print_init_done(tool_count: int = 0) -> None:
 # ── Tool calls ─────────────────────────────────────────────────────────
 
 def print_tool_call(tool_name: str, args_preview: str) -> None:
-    import time
     f = _console.file
-    # CRT-style: type out tool name in HF yellow
     gold = "\033[38;2;255;200;80m"
     reset = "\033[0m"
-    f.write(f"{_I}{gold}▸ ")
-    for ch in tool_name:
-        f.write(ch)
-        f.flush()
-        time.sleep(0.015)
-    f.write(f"{reset}  \033[2m{args_preview}{reset}\n")
+    f.write(f"{_I}{gold}▸ {tool_name}{reset}  \033[2m{args_preview}{reset}\n")
     f.flush()
 
 
@@ -235,54 +222,42 @@ def print_tool_log(tool: str, log: str) -> None:
         _console.print(f"{_I}[dim]{tool}: {log}[/dim]")
 
 
+# ── Plan progress ──────────────────────────────────────────────────────
+
+def _format_plan_lines(plan: list[dict]) -> list[str]:
+    lines: list[str] = []
+    for task in plan:
+        status = task.get("status", "pending")
+        content = task.get("content", "")
+        if status == "completed":
+            lines.append(f"{_I}[green]✓[/green] [dim]{content}[/dim]")
+        elif status == "in_progress":
+            lines.append(f"{_I}[yellow]▸[/yellow] {content}")
+        else:
+            lines.append(f"{_I}[dim]○ {content}[/dim]")
+
+    completed = sum(1 for task in plan if task.get("status") == "completed")
+    lines.append(f"{_I}[dim]{completed}/{len(plan)} done[/dim]")
+    return lines
+
+
+def print_plan_update(plan: list[dict]) -> None:
+    """Print a compact checklist update from a plan_update event."""
+    if not plan:
+        return
+
+    _console.print()
+    _console.print(f"{_I}[bold]Plan[/bold]")
+    for line in _format_plan_lines(plan):
+        _console.print(line)
+
+
 # ── Messages ───────────────────────────────────────────────────────────
 
 def print_markdown(text: str) -> None:
-    import io
-    import random
-    import time
-    from rich.padding import Padding
-
     _console.print()
-
-    # Render markdown to a string buffer so we can type it out
-    buf = io.StringIO()
-    # Important: StringIO is not a TTY, so Rich would normally strip styles.
-    # Force terminal rendering so ANSI style codes are preserved for typewriter output.
-    buf_console = Console(
-        file=buf,
-        width=_console.width,
-        highlight=False,
-        theme=_THEME,
-        force_terminal=True,
-        color_system=cast(
-            "Literal['auto', 'standard', '256', 'truecolor', 'windows']",
-            _console.color_system or "truecolor",
-        ),
-    )
-    buf_console.print(Padding(Markdown(text), (0, 0, 0, 2)))
-    rendered = buf.getvalue()
-
-    # Strip trailing whitespace from each line so we don't type across the full width
-    lines = rendered.split("\n")
-    rendered = "\n".join(line.rstrip() for line in lines)
-
-    # CRT typewriter effect — fast, with occasional glitch
-    rng = random.Random(42)
-    f = _console.file
-    for ch in rendered:
-        f.write(ch)
-        f.flush()
-        if ch == "\n":
-            time.sleep(0.002)
-        elif ch == " ":
-            time.sleep(0.002)
-        elif rng.random() < 0.03:
-            time.sleep(0.015)
-        else:
-            time.sleep(0.004)
-    f.write("\n")
-    f.flush()
+    _console.print(Padding(Markdown(text), (0, 0, 0, 2)))
+    _console.print()
 
 
 def print_error(message: str) -> None:
@@ -352,21 +327,7 @@ def format_plan_display() -> str:
     if not plan:
         return ""
 
-    completed = [t for t in plan if t["status"] == "completed"]
-    in_progress = [t for t in plan if t["status"] == "in_progress"]
-    pending = [t for t in plan if t["status"] == "pending"]
-
-    lines = []
-    for t in completed:
-        lines.append(f"{_I}[green]✓[/green] [dim]{t['content']}[/dim]")
-    for t in in_progress:
-        lines.append(f"{_I}[yellow]▸[/yellow] {t['content']}")
-    for t in pending:
-        lines.append(f"{_I}[dim]○ {t['content']}[/dim]")
-
-    summary = f"[dim]{len(completed)}/{len(plan)} done[/dim]"
-    lines.append(f"{_I}{summary}")
-    return "\n".join(lines)
+    return "\n".join(_format_plan_lines(plan))
 
 
 def print_plan() -> None:

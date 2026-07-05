@@ -7,8 +7,13 @@ import { isInIframe, triggerLogin } from '@/hooks/useAuth';
 import { useOrgMembership } from '@/hooks/useOrgMembership';
 
 const ACCENT = 'var(--accent)';
-const ORG_JOIN_URL =
-  'https://huggingface.co/organizations/ml-agent-explorers/share/GzPMJUivoFPlfkvFtIqEouZKSytatKQSZT';
+
+interface AuthConfig {
+  auth_enabled: boolean;
+  org_required: boolean;
+  org_name: string;
+  org_join_url: string;
+}
 
 type StepStatus = 'completed' | 'active' | 'locked';
 
@@ -99,6 +104,7 @@ export default function WelcomeScreen() {
   const { setPlan, clearPanel, user } = useAgentStore();
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
 
   const inIframe = isInIframe();
   const isAuthenticated = !!user?.authenticated;
@@ -108,6 +114,19 @@ export default function WelcomeScreen() {
     try { return localStorage.getItem('cast-org-joined') === '1'; } catch { return false; }
   });
   const joinLinkOpened = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch('/auth/config', { credentials: 'include' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled) setAuthConfig(data);
+      } catch { /* backend unreachable - use dev defaults */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (!inIframe) return;
@@ -121,22 +140,29 @@ export default function WelcomeScreen() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [inIframe]);
 
-  const isOrgMember = inIframe ? iframeOrgJoined : !!user?.orgMember;
-  const popupRef = useOrgMembership(isAuthenticated && !isDevUser && !inIframe && !isOrgMember);
+  const orgRequired = authConfig?.org_required ?? false;
+  const orgName = authConfig?.org_name || 'the configured organization';
+  const orgJoinUrl = authConfig?.org_join_url || '';
+  const isOrgMember = !orgRequired || (inIframe ? iframeOrgJoined : !!user?.orgMember);
+  const popupRef = useOrgMembership(isAuthenticated && !isDevUser && !inIframe && orgRequired && !isOrgMember);
 
   const handleJoinOrg = useCallback(() => {
-    if (inIframe) {
-      joinLinkOpened.current = true;
-      window.open(ORG_JOIN_URL, '_blank', 'noopener,noreferrer');
+    if (!orgJoinUrl) {
+      setError('Organization join link is not configured.');
       return;
     }
-    const popup = window.open(ORG_JOIN_URL, 'hf-org-join', 'noopener');
+    if (inIframe) {
+      joinLinkOpened.current = true;
+      window.open(orgJoinUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const popup = window.open(orgJoinUrl, 'hf-org-join', 'noopener');
     if (popup) {
       popupRef.current = popup;
     } else {
-      window.open(ORG_JOIN_URL, '_blank', 'noopener,noreferrer');
+      window.open(orgJoinUrl, '_blank', 'noopener,noreferrer');
     }
-  }, [popupRef, inIframe]);
+  }, [popupRef, inIframe, orgJoinUrl]);
 
   const handleStartSession = useCallback(async () => {
     if (isCreating) return;
@@ -178,7 +204,7 @@ export default function WelcomeScreen() {
     }}>
       {/* Brand mark */}
       <div style={{ marginBottom: 16 }}>
-        <span style={{ fontFamily: '"Nippo", sans-serif', fontSize: '1rem', fontWeight: 700, color: 'var(--muted-text)', letterSpacing: '-0.02em' }}>
+        <span style={{ fontFamily: '"Nippo", sans-serif', fontSize: '1rem', fontWeight: 700, color: 'var(--muted-text)', letterSpacing: 0 }}>
           cast
         </span>
       </div>
@@ -187,7 +213,7 @@ export default function WelcomeScreen() {
       <h1 style={{
         fontFamily: '"Nippo", sans-serif',
         fontWeight: 700, color: 'var(--text)',
-        letterSpacing: '-0.03em', fontSize: 'clamp(2rem, 5vw, 3rem)',
+        letterSpacing: 0, fontSize: '2.5rem',
         textAlign: 'center', lineHeight: 1.1, margin: '0 0 12px',
       }}>
         Your ML research assistant
@@ -229,24 +255,30 @@ export default function WelcomeScreen() {
 
         {isDevUser ? (
           <SetupStep stepNumber={1} title="Launch Session" description="Start an AI agent session for ML engineering." status="active" actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
-        ) : inIframe ? (
+        ) : inIframe && orgRequired ? (
           <>
-            <SetupStep stepNumber={1} title="Join ML Agent Explorers" description="Get access to GPUs, APIs, and Hub resources." status={isOrgMember ? 'completed' : 'active'} actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
+            <SetupStep stepNumber={1} title={`Join ${orgName}`} description="Get access to GPUs, APIs, and Hub resources." status={isOrgMember ? 'completed' : 'active'} actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
             <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
             <SetupStep stepNumber={2} title="Open cast" description="Open the agent in a full browser tab." status={isOrgMember ? 'active' : 'locked'} lockedReason="Join the organization first." actionLabel="Open" actionIcon={<ArrowSquareOut size={16} />} actionHref={spaceHost} />
+          </>
+        ) : !orgRequired ? (
+          <>
+            <SetupStep stepNumber={1} title="Sign in with Hugging Face" description="Authenticate to access GPU resources and model APIs." status={signInStatus} actionLabel="Sign in" actionIcon={<SignIn size={16} />} onAction={() => triggerLogin()} />
+            <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
+            <SetupStep stepNumber={2} title="Launch Session" description="Start an AI agent session for ML engineering." status={isAuthenticated ? 'active' : 'locked'} lockedReason="Sign in first to continue." actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
           </>
         ) : (
           <>
             <SetupStep stepNumber={1} title="Sign in with Hugging Face" description="Authenticate to access GPU resources and model APIs." status={signInStatus} actionLabel="Sign in" actionIcon={<SignIn size={16} />} onAction={() => triggerLogin()} />
             <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
-            <SetupStep stepNumber={2} title="Join ML Agent Explorers" description="Get access to GPUs, inference APIs, and Hub resources." status={joinOrgStatus} lockedReason="Sign in first to continue." actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
+            <SetupStep stepNumber={2} title={`Join ${orgName}`} description="Get access to GPUs, inference APIs, and Hub resources." status={joinOrgStatus} lockedReason="Sign in first to continue." actionLabel="Join" actionIcon={<UsersThree size={16} />} onAction={handleJoinOrg} />
             <div style={{ height: 1, backgroundColor: 'var(--hover-bg)', margin: '0 20px' }} />
             <SetupStep stepNumber={3} title="Launch Session" description="Start an AI agent session for ML engineering." status={startStatus} lockedReason="Complete the steps above first." actionLabel="Start" actionIcon={<ArrowRight size={16} />} onAction={handleStartSession} loading={isCreating} />
           </>
         )}
       </div>
 
-      {isAuthenticated && !isOrgMember && !isDevUser && !inIframe && (
+      {orgRequired && isAuthenticated && !isOrgMember && !isDevUser && !inIframe && (
         <span style={{ marginTop: 16, color: 'var(--muted-text)', fontSize: '0.72rem', textAlign: 'center' }}>
           This page updates automatically when you join the organization.
         </span>

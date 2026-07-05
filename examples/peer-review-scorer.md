@@ -1,6 +1,6 @@
 # Example: fine-tune a peer-review scorer in one prompt
 
-A walkthrough of `ml-intern-modal` going from a one-line prompt to a
+A walkthrough of `cast` going from a one-line prompt to a
 fine-tuned, evaluated, and published model — using a Modal sandbox for
 scripting and a Modal GPU job for training and eval.
 
@@ -16,8 +16,8 @@ That's it. No dataset name, no model choice, no training config.
 
 ## What the agent did, in order
 
-1. **Found the dataset.** `hf_hub_query` against my HF account →
-   `Samarth0710/neurips-2025-review-sft` (latest, private). `hf_inspect_dataset`
+1. **Found the dataset.** `hf_hub_query` against the user's HF account →
+   `your-org/neurips-2025-review-sft` (latest, private). `hf_inspect_dataset`
    confirmed conversational `messages` schema.
 2. **Spun up a Modal sandbox** (`sandbox_create`) to draft + iterate on
    the training script. Used `bash`, `write`, and `github_find_examples`
@@ -46,7 +46,7 @@ That's it. No dataset name, no model choice, no training config.
 
 ![Final summary + eval](../figures/fig4.png)
 
-- Model: [`Samarth0710/qwen2.5-3b-neurips-reviewer-500`](https://huggingface.co/Samarth0710/qwen2.5-3b-neurips-reviewer-500)
+- Model: `your-org/qwen2.5-3b-neurips-reviewer-500`
 - Exact match: **31 %**
 - Within ±1 of human reviewer: **90 %**
 - MAE: **0.86**
