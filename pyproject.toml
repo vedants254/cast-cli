@@ -11,7 +11,7 @@ dependencies = [
     "python-dotenv>=1.2.1",
     # Agent runtime dependencies
     "requests>=2.33.0",
-    "litellm>=1.83.0",
+    "openai>=2.8.1",
     "anthropic>=0.40.0",
     "claude-code-sdk>=0.0.25",
     "huggingface-hub>=1.0.1",

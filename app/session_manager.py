@@ -158,7 +158,7 @@ class SessionCapacityError(Exception):
 
 
 # ── Capacity limits ─────────────────────────────────────────────────
-# Sized for HF Spaces 8 vCPU / 32 GB RAM.
+# Conservative default for a small single-container deployment.
 # Each session uses ~10-20 MB (context, tools, queues, task); 200 × 20 MB
 # = 4 GB worst case, leaving plenty of headroom for the Python runtime
 # and per-request overhead.
@@ -185,9 +185,9 @@ class SessionManager:
     ) -> str:
         """Create a new agent session and return its ID.
 
-        Session() and ToolRouter() constructors contain blocking I/O
-        (e.g. HfApi().whoami(), litellm.get_max_tokens()) so they are
-        executed in a thread pool to avoid freezing the async event loop.
+        Session() and ToolRouter() constructors may perform blocking I/O
+        (for example HF user lookup), so they are executed in a thread pool
+        to avoid freezing the async event loop.
 
         Args:
             user_id: The ID of the user who owns this session.
@@ -221,8 +221,7 @@ class SessionManager:
         event_queue: asyncio.Queue = asyncio.Queue()
 
         # Run blocking constructors in a thread to keep the event loop responsive.
-        # Without this, Session.__init__ → ContextManager → litellm.get_max_tokens()
-        # blocks all HTTP/SSE handling.
+        # Without this, session/tool initialization can block HTTP/SSE handling.
         import time as _time
 
         def _create_session_sync():

@@ -47,7 +47,7 @@ cast serve --port 8000
 
 ```bash
 # Required
-ANTHROPIC_API_KEY=sk-ant-...    # or another provider key
+OPENROUTER_API_KEY=sk-or-...
 HF_TOKEN=hf_...
 
 # Optional: HF OAuth (for multi-user deployments)
@@ -61,15 +61,13 @@ HF_OAUTH_ORG_JOIN_URL=...       # optional join/share URL shown in the UI
 
 ## Model providers
 
-Set `model_name` in `configs/main_agent_config.json`. Anything LiteLLM understands works.
+Set `model_name` in `configs/main_agent_config.json`. Non-SDK models are routed through OpenRouter.
 
 | Provider | `model_name` example | Env var |
 |---|---|---|
-| Anthropic | `anthropic/claude-opus-4-6` | `ANTHROPIC_API_KEY` |
-| OpenAI | `openai/gpt-4o` | `OPENAI_API_KEY` |
-| Google Gemini | `gemini/gemini-2.0-flash` | `GEMINI_API_KEY` |
-| HuggingFace Router | `huggingface/novita/moonshotai/kimi-k2.5` | `HF_TOKEN` |
-| Ollama | `ollama/llama3.1` | — |
+| Claude Code SDK | `claude_code/claude-opus-4-6` | Claude Code login |
+| OpenRouter | `openrouter/anthropic/claude-sonnet-4.5` | `OPENROUTER_API_KEY` |
+| OpenRouter | `openrouter/openai/gpt-5.2` | `OPENROUTER_API_KEY` |
 
 ## Deploy to Modal
 
@@ -86,7 +84,7 @@ modal setup
 
 ```bash
 modal secret create cast-secrets \
-    ANTHROPIC_API_KEY=sk-ant-... \
+    OPENROUTER_API_KEY=sk-or-... \
     HF_TOKEN=hf_... \
     OAUTH_CLIENT_ID=... \
     OAUTH_CLIENT_SECRET=... \
@@ -129,7 +127,7 @@ User (browser)
     ├── Agent core (agent/)      agentic loop + tools
     │   ├── agent_loop.py        submission → LLM → tool dispatch
     │   ├── tools/               HF docs, repos, search, planning
-    │   └── tools/compute/       Modal sandboxes + GPU jobs
+    │   └── tools/modal_*        Modal sandboxes + GPU jobs
     │
     └── Modal (compute)
         ├── Sandboxes            ephemeral containers for code execution

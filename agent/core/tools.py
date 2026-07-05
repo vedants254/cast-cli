@@ -45,10 +45,8 @@ from agent.tools.hf_repo_git_tool import (
     HF_REPO_GIT_TOOL_SPEC,
     hf_repo_git_handler,
 )
-from agent.tools.jobs_tool import HF_JOBS_TOOL_SPEC, hf_jobs_handler
 from agent.tools.papers_tool import HF_PAPERS_TOOL_SPEC, hf_papers_handler
 from agent.tools.plan_tool import PLAN_TOOL_SPEC, plan_tool_handler
-from agent.tools.sandbox_tool import get_sandbox_tools
 
 # NOTE: Private HF repo tool disabled - replaced by hf_repo_files and hf_repo_git
 # from agent.tools.private_hf_repo_tools import (
@@ -133,7 +131,7 @@ class ToolRouter:
         mcp_servers: dict[str, MCPServerConfig],
         hf_token: str | None = None,
         local_mode: bool = False,
-        compute_backend: str = "hf",
+        compute_backend: str = "modal",
     ):
         self.tools: dict[str, ToolSpec] = {}
         self.mcp_servers: dict[str, dict[str, Any]] = {}
@@ -311,14 +309,13 @@ class ToolRouter:
 
 
 def create_builtin_tools(
-    local_mode: bool = False, compute_backend: str = "hf"
+    local_mode: bool = False, compute_backend: str = "modal"
 ) -> list[ToolSpec]:
     """Create built-in tool specifications.
 
     Args:
         local_mode: When True, use local subprocess tools (CLI mode).
-        compute_backend: "hf" or "modal" — selects which sandbox + jobs
-            implementation gets registered. Ignored when local_mode is True.
+        compute_backend: currently "modal"; ignored when local_mode is True.
     """
     # in order of importance
     tools = [
@@ -357,7 +354,7 @@ def create_builtin_tools(
             handler=plan_tool_handler,
         ),
         # NOTE: the jobs tool (hf_jobs) is registered below by the
-        # compute_backend registry — its impl differs between hf / modal.
+        # compute_backend registry.
         # HF Repo management tools
         ToolSpec(
             name=HF_REPO_FILES_TOOL_SPEC["name"],
@@ -391,9 +388,8 @@ def create_builtin_tools(
         ),
     ]
 
-    # Sandbox + jobs tools (highest priority, prepended). Resolved by the
-    # compute_backend registry so swapping "hf" ↔ "modal" only changes the
-    # underlying implementation, not the agent-facing tool names/schemas.
+    # Sandbox + jobs tools (highest priority, prepended). The Modal backend
+    # keeps the existing agent-facing tool names/schemas.
     from agent.tools.compute_backend import get_compute_tools
 
     tools = get_compute_tools(compute_backend, local_mode=local_mode) + tools

@@ -1,6 +1,4 @@
 """
-Modal-backed equivalent of ``agent/tools/jobs_tool.py``.
-
 Exposes a tool registered under the same agent-facing name (``hf_jobs``) so
 prompts referencing it still work, but routes operations to ``modal.Function``
 calls instead of HF Jobs. Supports ``run``, ``ps``, ``logs``, ``inspect``,
@@ -42,7 +40,7 @@ from typing import Any, Awaitable, Callable, Dict, Optional, TYPE_CHECKING, cast
 # module to deserialize them, which transitively re-runs every top-level
 # import here. The job container only has the user's pip deps + a thin
 # stdlib layer — pulling in ``agent.*`` modules that depend on
-# ``fastmcp`` / ``litellm`` would cause ``ModuleNotFoundError``. We rely
+# ``fastmcp`` / heavyweight LLM deps would cause ``ModuleNotFoundError``. We rely
 # on ``agent/__init__.py`` being side-effect-free for the same reason.
 #
 # Agent symbols (Event, ToolResult) are imported lazily inside the
@@ -357,7 +355,7 @@ class ModalJobsTool:
         import modal
 
         # Lazy import — see module-top comment about avoiding agent.* at module
-        # scope so Modal worker re-imports don't pull in fastmcp/litellm.
+        # scope so Modal worker re-imports don't pull in fastmcp / LLM deps.
         from agent.core.session import Event
 
         script = args.get("script")
@@ -984,8 +982,8 @@ async def modal_jobs_handler(
                     Event(event_type="tool_log", data={"tool": "hf_jobs", "log": log})
                 )
 
-        # Resolve sandbox file paths: works for both HF and Modal sandboxes
-        # because both expose the same .read() interface.
+        # Resolve Modal sandbox file paths so approval/edit UIs receive the
+        # actual script content when the agent passes a path.
         script = arguments.get("script", "")
         sandbox = getattr(session, "sandbox", None) if session else None
         if sandbox and script:
@@ -997,9 +995,7 @@ async def modal_jobs_handler(
             if isinstance(sandbox, ModalSandbox):
                 content, error = await resolve_modal_sandbox_script(sandbox, script)
             else:
-                from agent.tools.sandbox_tool import resolve_sandbox_script
-
-                content, error = await resolve_sandbox_script(sandbox, script)
+                content, error = None, None
             if error:
                 return error, False
             if content:

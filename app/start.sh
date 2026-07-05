@@ -1,8 +1,8 @@
 #!/bin/bash
-# Entrypoint for HF Spaces dev mode compatibility.
-# Dev mode spawns CMD multiple times simultaneously on restart.
+# Entrypoint for container dev-mode compatibility.
+# Some hosts spawn CMD multiple times simultaneously on restart.
 # Only the first instance can bind port 7860 — the rest must exit
-# with code 0 so the dev mode daemon doesn't mark the app as crashed.
+# with code 0 so the dev-mode daemon doesn't mark the app as crashed.
 
 # Run uvicorn; if it fails due to port conflict, exit cleanly.
 uvicorn main:app --host 0.0.0.0 --port 7860

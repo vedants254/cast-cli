@@ -6,12 +6,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
 
-from litellm import Message
-
 from agent.agents.protocols import AgentReport, TaskPacket
 from agent.backends.router import get_backend
 from agent.core.doom_loop import check_for_doom_loop
 from agent.core.session import Event, OpType, Session
+from agent.llm.types import Message
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +66,7 @@ class BaseSubAgent:
 
     Each sub-agent runs an independent LLM loop with its own message list,
     tool whitelist, and context budget. Uses get_backend() from the router
-    so Claude Agent SDK and LiteLLM both work.
+    so Claude Code SDK and OpenRouter both work.
     """
 
     TOOL_DESCRIPTION: ClassVar[str] = ""

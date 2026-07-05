@@ -8,5 +8,5 @@ pull in ``thefuzz``, ``huggingface_hub``, ``fastmcp``, etc., none of
 which the lightweight job image installs.
 
 Importers should use the submodule path directly:
-``from agent.tools.jobs_tool import HF_JOBS_TOOL_SPEC``.
+``from agent.tools.modal_jobs_tool import get_modal_jobs_tool``.
 """

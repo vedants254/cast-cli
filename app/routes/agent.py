@@ -18,7 +18,6 @@ from fastapi import (
     Request,
 )
 from fastapi.responses import StreamingResponse
-from litellm import acompletion
 from app.models import (
     ApprovalRequest,
     HealthResponse,
@@ -32,7 +31,8 @@ from app.models import (
 )
 from app.session_manager import MAX_SESSIONS, SessionCapacityError, session_manager
 
-from agent.backends.litellm_backend import _resolve_hf_router_params
+from agent.backends.router import is_sdk_model
+from agent.llm.openrouter import simple_completion
 
 logger = structlog.get_logger(__name__)
 
@@ -53,33 +53,18 @@ AVAILABLE_MODELS: list[dict[str, Any]] = [
         "sdk": True,
     },
     {
-        "id": "anthropic/claude-opus-4-6",
-        "label": "Claude Opus 4.6",
-        "provider": "anthropic",
-    },
-    {
-        "id": "anthropic/claude-sonnet-4-6",
-        "label": "Claude Sonnet 4.6",
-        "provider": "anthropic",
-    },
-    {
-        "id": "huggingface/fireworks-ai/MiniMaxAI/MiniMax-M2.5",
-        "label": "MiniMax M2.5",
-        "provider": "huggingface",
-    },
-    {
-        "id": "huggingface/novita/moonshotai/kimi-k2.5",
-        "label": "Kimi K2.5",
-        "provider": "huggingface",
-    },
-    {
-        "id": "huggingface/novita/zai-org/glm-5",
-        "label": "GLM 5",
-        "provider": "huggingface",
-    },
-    {
         "id": "openrouter/deepseek/deepseek-r1",
         "label": "DeepSeek R1",
+        "provider": "openrouter",
+    },
+    {
+        "id": "openrouter/anthropic/claude-sonnet-4.5",
+        "label": "Claude Sonnet 4.5",
+        "provider": "openrouter",
+    },
+    {
+        "id": "openrouter/openai/gpt-5.2",
+        "label": "GPT-5.2",
         "provider": "openrouter",
     },
     {
@@ -130,13 +115,14 @@ async def llm_health_check() -> LLMHealthResponse:
     - timeout / network → provider unreachable
     """
     model = session_manager.config.model_name
+    if is_sdk_model(model):
+        return LLMHealthResponse(status="ok", model=model)
     try:
-        llm_params = _resolve_hf_router_params(model)
-        await acompletion(
+        await simple_completion(
+            model_name=model,
             messages=[{"role": "user", "content": "hi"}],
             max_tokens=1,
             timeout=10,
-            **llm_params,
         )
         return LLMHealthResponse(status="ok", model=model)
     except Exception as e:
@@ -201,9 +187,13 @@ async def generate_title(
 ) -> dict:
     """Generate a short title for a chat session based on the first user message."""
     model = session_manager.config.model_name
-    llm_params = _resolve_hf_router_params(model)
+    if is_sdk_model(model):
+        fallback = request.text.strip()
+        title = fallback[:40].rstrip() + "…" if len(fallback) > 40 else fallback
+        return {"title": title}
     try:
-        response = await acompletion(
+        title = await simple_completion(
+            model_name=model,
             messages=[
                 {
                     "role": "system",
@@ -218,9 +208,8 @@ async def generate_title(
             max_tokens=20,
             temperature=0.3,
             timeout=8,
-            **llm_params,
         )
-        title = response.choices[0].message.content.strip().strip('"').strip("'")
+        title = title.strip().strip('"').strip("'")
         # Safety: cap at 50 chars
         if len(title) > 50:
             title = title[:50].rstrip() + "…"

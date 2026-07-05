@@ -1,17 +1,8 @@
 """
 Modal Sandbox client + agent tools.
 
-Provides the same agent-facing tool surface as ``agent/tools/sandbox_tool.py``
-(``sandbox_create``, ``bash``, ``read``, ``write``, ``edit``) but backed by
-``modal.Sandbox`` instead of an HF Space duplicate.
-
-Why a parallel implementation?
-    The HF Space sandbox depends on duplicating a template Space and waiting
-    for it to come online (1-3 min cold-start, billed by Space hardware tier).
-    Modal Sandboxes start in seconds, support GPU per-call, attach
-    ``modal.Volume``s, and bill per-second. Swapping the implementation rather
-    than rewriting the agent's prompts/schemas keeps tool descriptions stable
-    so the LLM does not need re-prompting.
+Provides the agent-facing tool surface (``sandbox_create``, ``bash``,
+``read``, ``write``, ``edit``) backed by ``modal.Sandbox``.
 
 Hardware mapping (HF flavor → Modal gpu= string)::
 
@@ -161,12 +152,11 @@ def _truncate_output(
 
 @dataclass
 class ModalSandbox:
-    """Handle to a running ``modal.Sandbox`` exposing the same surface as
-    ``agent.tools.sandbox_client.Sandbox``.
+    """Handle to a running ``modal.Sandbox``.
 
-    The agent treats this as duck-typed against the HF ``Sandbox`` — both
-    expose ``space_id``, ``url``, ``bash``, ``read``, ``write``, ``edit``,
-    ``call_tool``, ``kill_all``, and ``delete``.
+    The agent-facing surface exposes ``space_id``, ``url``, ``bash``,
+    ``read``, ``write``, ``edit``, ``call_tool``, ``kill_all``, and
+    ``delete``.
     """
 
     sandbox_id: str  # the Modal-assigned sandbox ID
@@ -651,7 +641,7 @@ class ModalSandbox:
         return fn(arguments)
 
 
-# ── Tool handlers (parallel of agent/tools/sandbox_tool.py) ───────────
+# ── Tool handlers ─────────────────────────────────────────────────────
 
 
 SANDBOX_CREATE_TOOL_SPEC = {
@@ -824,9 +814,8 @@ async def resolve_modal_sandbox_script(
 ) -> tuple[str | None, str | None]:
     """Read a file from a Modal sandbox if *script* looks like a path.
 
-    Mirrors ``agent.tools.sandbox_tool.resolve_sandbox_script`` so the jobs
-    tool can resolve sandbox paths regardless of which backend created the
-    sandbox.
+    Used by the Modal jobs tool to resolve sandbox paths before submitting
+    scripts.
     """
     if not sandbox or not isinstance(script, str):
         return None, None

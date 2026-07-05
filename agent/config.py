@@ -34,7 +34,7 @@ class Config(BaseModel):
     model_name: str
     mcpServers: dict[str, MCPServerConfig] = {}
     save_sessions: bool = True
-    session_dataset_repo: str = "cast/sessions"
+    session_dataset_repo: str = os.environ.get("CAST_SESSION_DATASET_REPO", "cast/sessions")
     auto_save_interval: int = 3  # Save every N user turns (0 = disabled)
     yolo_mode: bool = False  # Auto-approve all tool calls without confirmation
     max_iterations: int = 300  # Max LLM calls per agent turn (-1 = unlimited)
@@ -43,10 +43,8 @@ class Config(BaseModel):
     confirm_cpu_jobs: bool = True
     auto_file_upload: bool = False
 
-    # Compute backend selection: "modal" (Modal Sandboxes + Modal Functions,
-    # default) or "hf" (Hugging Face Spaces + HF Jobs, legacy). When set to
-    # "modal", the agent's sandbox and jobs tools are backed by modal.com
-    # infrastructure (see modal_app.py and agent/tools/modal_*.py).
+    # Compute backend selection. Modal is the supported backend for sandboxes
+    # and jobs; the field remains configurable for deployment-time validation.
     compute_backend: str = "modal"
 
     # Sub-agent settings (research, web_research, data_agent)

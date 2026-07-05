@@ -1,9 +1,7 @@
 """
 Compute backend registry.
 
-Returns the set of "compute" tools (sandbox + jobs) for a given backend:
-  - "hf"    : Hugging Face Spaces sandbox + HF Jobs (default; legacy behavior)
-  - "modal" : Modal Sandboxes + Modal Functions
+Returns the set of Modal compute tools (sandbox + jobs).
 
 The agent-facing tool *names* are kept stable across backends (sandbox_create,
 bash, read, write, edit, hf_jobs) so no agent-side prompt or schema changes
@@ -20,14 +18,14 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from agent.core.tools import ToolSpec
 
-VALID_BACKENDS = ("hf", "modal")
+VALID_BACKENDS = ("modal",)
 
 
 def get_compute_tools(backend: str, local_mode: bool = False) -> "list[ToolSpec]":
     """Return the sandbox + jobs ToolSpecs for the requested backend.
 
     Args:
-        backend: "hf" or "modal".
+        backend: "modal".
         local_mode: If True, override and return local subprocess-based tools
             (sandbox + jobs are skipped — used by the CLI when --local).
 
@@ -42,34 +40,16 @@ def get_compute_tools(backend: str, local_mode: bool = False) -> "list[ToolSpec]
 
     if backend not in VALID_BACKENDS:
         logger.warning(
-            "Unknown compute_backend %r, falling back to 'hf'. Valid: %s",
+            "Unknown compute_backend %r, falling back to 'modal'. Valid: %s",
             backend,
             VALID_BACKENDS,
         )
-        backend = "hf"
+        backend = "modal"
 
-    if backend == "modal":
-        from agent.tools.modal_jobs_tool import get_modal_jobs_tool
-        from agent.tools.modal_sandbox_tool import get_modal_sandbox_tools
+    from agent.tools.modal_jobs_tool import get_modal_jobs_tool
+    from agent.tools.modal_sandbox_tool import get_modal_sandbox_tools
 
-        tools = get_modal_sandbox_tools()
-        tools.append(get_modal_jobs_tool())
-        logger.info("Using Modal compute backend (modal.Sandbox + modal.Function)")
-        return tools
-
-    # Default: HF backend (existing behavior)
-    from agent.core.tools import ToolSpec
-    from agent.tools.jobs_tool import HF_JOBS_TOOL_SPEC, hf_jobs_handler
-    from agent.tools.sandbox_tool import get_sandbox_tools
-
-    tools = get_sandbox_tools()
-    tools.append(
-        ToolSpec(
-            name=HF_JOBS_TOOL_SPEC["name"],
-            description=HF_JOBS_TOOL_SPEC["description"],
-            parameters=HF_JOBS_TOOL_SPEC["parameters"],
-            handler=hf_jobs_handler,
-        )
-    )
-    logger.info("Using HF compute backend (HF Spaces + HF Jobs)")
+    tools = get_modal_sandbox_tools()
+    tools.append(get_modal_jobs_tool())
+    logger.info("Using Modal compute backend (modal.Sandbox + modal.Function)")
     return tools

@@ -17,8 +17,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-import litellm
-
 _logger = logging.getLogger(__name__)
 from prompt_toolkit import PromptSession
 
@@ -48,17 +46,13 @@ from agent.utils.terminal_display import (
     print_yolo_approve,
 )
 
-litellm.drop_params = True
-
 # ── Suggested models shown by `/model` (not a gate) ──────────────────────
-# Any model id accepted by litellm is usable; for the HF router the form is
-# `huggingface/<inference_provider>/<org>/<model>` and users can pick any
-# model supported by any HF inference provider.
+# Non-SDK models are routed through OpenRouter. Use `openrouter/<provider>/<model>`.
 SUGGESTED_MODELS = [
-    {"id": "anthropic/claude-opus-4-6", "label": "Claude Opus 4.6"},
-    {"id": "huggingface/fireworks-ai/MiniMaxAI/MiniMax-M2.5", "label": "MiniMax M2.5"},
-    {"id": "huggingface/novita/moonshotai/kimi-k2.5", "label": "Kimi K2.5"},
-    {"id": "huggingface/novita/zai-org/glm-5", "label": "GLM 5"},
+    {"id": "claude_code/claude-opus-4-6", "label": "Claude Code Opus"},
+    {"id": "openrouter/anthropic/claude-sonnet-4.5", "label": "Claude Sonnet 4.5"},
+    {"id": "openrouter/openai/gpt-5.2", "label": "GPT-5.2"},
+    {"id": "openrouter/deepseek/deepseek-r1", "label": "DeepSeek R1"},
 ]
 
 
@@ -66,21 +60,18 @@ def _is_valid_model_id(model_id: str) -> bool:
     """Loose format check — lets users pick any inference-provider model.
 
     Accepts:
-      • huggingface/<provider>/<org>/<model>  (HF router)
-      • anthropic/<model>
-      • openai/<model>
-    Actual availability is verified by the provider when the first call
-    is made; we don't want to maintain a hardcoded allowlist.
+      • claude_code/<model>
+      • openrouter/<provider>/<model>
+    Actual availability is verified by the provider on first use.
     """
     if not model_id or "/" not in model_id:
         return False
-    if model_id.startswith("huggingface/"):
-        # needs provider + org + model → at least 3 slashes after the prefix
-        parts = model_id.split("/")
-        return len(parts) >= 4 and all(parts)
-    if model_id.startswith(("anthropic/", "openai/")):
+    if model_id.startswith("claude_code/"):
         parts = model_id.split("/", 1)
         return len(parts) == 2 and bool(parts[1])
+    if model_id.startswith("openrouter/"):
+        parts = model_id.split("/")
+        return len(parts) >= 3 and all(parts)
     return False
 
 
@@ -1264,58 +1255,6 @@ async def headless_main(
         await tool_router.__aexit__(None, None, None)
 
 
-def _run_copilot_command(sub: str) -> None:
-    """Implement `cast copilot {login,logout,status}`.
-
-    Imported lazily so that ``import agent.main`` does not pull in the
-    ``requests``-based provider module unless the user actually invokes
-    the subcommand.
-    """
-    import json as _json
-    import webbrowser
-
-    from agent.providers import copilot
-
-    if sub == "logout":
-        removed = copilot.clear_credentials()
-        print("Logged out." if removed else "Already logged out.")
-        return
-
-    if sub == "status":
-        info = copilot.status()
-        print(_json.dumps(info, indent=2))
-        return
-
-    # ── login ──
-    device = copilot.request_device_code()
-    print("\nOpen this URL and enter the code below:")
-    print(f"  URL:  {device.verification_uri}")
-    print(f"  Code: {device.user_code}\n")
-    try:
-        webbrowser.open(device.verification_uri)
-    except Exception:
-        pass  # headless environment — user copy-pastes the URL manually.
-
-    print("Waiting for authorization (Ctrl-C to cancel)...")
-    try:
-        oauth_token = copilot.poll_for_oauth_token(device)
-    except (TimeoutError, RuntimeError) as e:
-        print(f"Login failed: {e}")
-        sys.exit(1)
-
-    creds = copilot.CopilotCredentials(oauth_token=oauth_token)
-    copilot.save_credentials(creds)
-    # Eagerly verify Copilot access so failure (e.g. no Copilot subscription)
-    # surfaces here instead of at the next LLM call.
-    try:
-        copilot.verify_copilot_access(oauth_token)
-    except RuntimeError as e:
-        print(f"Logged in, but Copilot access check failed: {e}")
-        sys.exit(1)
-    print(f"Logged in. Credentials cached at {copilot._cache_path()}")
-    print("Use a model like `copilot/claude-sonnet-4` in your config.")
-
-
 def _get_version() -> str:
     try:
         toml_path = Path(__file__).parent.parent / "pyproject.toml"
@@ -1340,7 +1279,6 @@ def cli():
     import warnings
 
     _logging.getLogger("asyncio").setLevel(_logging.CRITICAL)
-    warnings.filterwarnings("ignore", category=DeprecationWarning, module="litellm")
     warnings.filterwarnings("ignore", category=SyntaxWarning, module="whoosh")
 
     parser = argparse.ArgumentParser(
@@ -1361,11 +1299,6 @@ def cli():
 
     subparsers = parser.add_subparsers(dest="command")
 
-    copilot_parser = subparsers.add_parser("copilot", help="Copilot auth management")
-    copilot_parser.add_argument(
-        "action", choices=["login", "logout", "status"], nargs="?", default="status",
-    )
-
     serve_parser = subparsers.add_parser("serve", help="Run the web backend and packaged frontend")
     serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host")
     serve_parser.add_argument("--port", type=int, default=8000, help="Bind port")
@@ -1377,9 +1310,6 @@ def cli():
 
     args = parser.parse_args()
 
-    if args.command == "copilot":
-        _run_copilot_command(args.action)
-        return
     if args.command == "serve":
         _run_server_command(args.host, args.port, args.reload)
         return

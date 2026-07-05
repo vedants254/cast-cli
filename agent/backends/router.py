@@ -3,7 +3,7 @@
 Selects the appropriate backend based on model name:
 
   claude_code/*  → Claude Code Agent SDK (full agentic loop, no API key)
-  everything else → litellm_backend (LiteLLM for any provider)
+  everything else → OpenRouter through the official OpenAI SDK
 """
 
 from collections.abc import Callable
@@ -20,6 +20,6 @@ def get_backend(model: str) -> Callable:
     Note: SDK models (claude_code/*) are handled separately by the agent loop
     and never reach this function. This only routes non-SDK models.
     """
-    from agent.backends.litellm_backend import call_llm
+    from agent.llm.openrouter import call_llm
 
     return call_llm

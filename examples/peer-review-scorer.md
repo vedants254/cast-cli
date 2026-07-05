@@ -58,7 +58,7 @@ prompt to pushed model: a single agent turn.
 ## What `Modal` actually changed
 
 Same agent, same prompts, same tool surface as upstream
-[`huggingface/ml-intern`](https://github.com/huggingface/ml-intern). The
+the upstream ML intern agent this project was forked from. The
 two tools the agent leaned on here:
 
 - `sandbox_create` → `modal.Sandbox` instead of an HF Space sandbox.

@@ -15,21 +15,17 @@ from agent.context_manager.manager import ContextManager
 
 logger = logging.getLogger(__name__)
 
-# Local max-token lookup — avoids litellm.get_max_tokens() which can hang
-# on network calls for certain providers (known litellm issue).
+# Local max-token lookup; unknown models fall back to a conservative default.
 _MAX_TOKENS_MAP: dict[str, int] = {
-    # Anthropic
-    "anthropic/claude-opus-4-6": 200_000,
-    "anthropic/claude-opus-4-5-20251101": 200_000,
-    "anthropic/claude-sonnet-4-5-20250929": 200_000,
-    "anthropic/claude-sonnet-4-20250514": 200_000,
-    "anthropic/claude-haiku-3-5-20241022": 200_000,
-    "anthropic/claude-3-5-sonnet-20241022": 200_000,
-    "anthropic/claude-3-opus-20240229": 200_000,
-    "huggingface/fireworks-ai/MiniMaxAI/MiniMax-M2.5": 200_000,
-    "huggingface/novita/minimax/minimax-m2.1": 196_608,
-    "huggingface/novita/moonshotai/kimi-k2.5": 262_144,
-    "huggingface/novita/zai-org/glm-5": 200_000,
+    "claude_code/claude-opus-4-6": 200_000,
+    "claude_code/claude-sonnet-4-6": 200_000,
+    "openrouter/anthropic/claude-sonnet-4.5": 200_000,
+    "openrouter/anthropic/claude-opus-4.5": 200_000,
+    "openrouter/openai/gpt-5.2": 400_000,
+    "openrouter/deepseek/deepseek-r1": 164_000,
+    "openrouter/meta-llama/llama-4-maverick": 1_000_000,
+    "openrouter/google/gemini-2.5-pro-preview": 1_000_000,
+    "openrouter/qwen/qwen3-235b-a22b": 262_144,
 }
 _DEFAULT_MAX_TOKENS = 200_000
 
@@ -39,20 +35,8 @@ def _get_max_tokens_safe(model_name: str) -> int:
     tokens = _MAX_TOKENS_MAP.get(model_name)
     if tokens:
         return tokens
-    # Fallback: try litellm but with a short timeout via threading
-    try:
-        from litellm import get_max_tokens
-
-        result = get_max_tokens(model_name)
-        if result and isinstance(result, int):
-            return result
-        logger.warning(
-            f"get_max_tokens returned {result} for {model_name}, using default"
-        )
-        return _DEFAULT_MAX_TOKENS
-    except Exception as e:
-        logger.warning(f"get_max_tokens failed for {model_name}, using default: {e}")
-        return _DEFAULT_MAX_TOKENS
+    logger.warning("Unknown context window for %s, using default", model_name)
+    return _DEFAULT_MAX_TOKENS
 
 
 class OpType(Enum):

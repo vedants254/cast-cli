@@ -11,7 +11,8 @@ from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 from jinja2 import Template
-from litellm import Message, acompletion
+from agent.llm.openrouter import simple_completion
+from agent.llm.types import Message
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ class ContextManager:
     def _load_system_prompt(
         self,
         tool_specs: list[dict[str, Any]],
-        prompt_file_suffix: str = "system_prompt.yaml",
+        prompt_file_suffix: str = "system_prompt_v3.yaml",
         hf_token: str | None = None,
         local_mode: bool = False,
     ):
@@ -170,26 +171,6 @@ class ContextManager:
         self._patch_dangling_tool_calls()
         return self.items
 
-    @staticmethod
-    def _normalize_tool_calls(msg: Message) -> None:
-        """Ensure msg.tool_calls contains proper ToolCall objects, not dicts.
-
-        litellm's Message has validate_assignment=False (Pydantic v2 default),
-        so direct attribute assignment (e.g. inside litellm's streaming handler)
-        can leave raw dicts.  Re-assigning via the constructor fixes this.
-        """
-        from litellm import ChatCompletionMessageToolCall as ToolCall
-
-        tool_calls = getattr(msg, "tool_calls", None)
-        if not tool_calls:
-            return
-        needs_fix = any(isinstance(tc, dict) for tc in tool_calls)
-        if not needs_fix:
-            return
-        msg.tool_calls = [
-            tc if not isinstance(tc, dict) else ToolCall(**tc) for tc in tool_calls
-        ]
-
     def _patch_dangling_tool_calls(self) -> None:
         """Add stub tool results for any tool_calls that lack a matching result.
 
@@ -216,7 +197,6 @@ class ContextManager:
         if not assistant_msg:
             return
 
-        self._normalize_tool_calls(assistant_msg)
         if assistant_msg.tool_calls is None:
             return
         answered_ids = {
@@ -316,22 +296,13 @@ class ContextManager:
             )
         )
 
-        # Reuse the main agent loop's provider resolver so copilot/HF-router
-        # model strings get rewritten + auth'd correctly. Without this,
-        # auto-compaction with a non-default provider blows up with
-        # "LLM Provider NOT provided" from LiteLLM.
-        from agent.backends.litellm_backend import _resolve_hf_router_params
-
-        llm_params = _resolve_hf_router_params(model_name, hf_token)
-        response = await acompletion(
-            messages=messages_to_summarize,
-            max_completion_tokens=self.compact_size,
-            tools=tool_specs,
-            **llm_params,
+        summary = await simple_completion(
+            model_name=model_name,
+            messages=[m.model_dump() for m in messages_to_summarize],
+            max_tokens=self.compact_size,
+            timeout=60,
         )
-        summarized_message = Message(
-            role="assistant", content=response.choices[0].message.content
-        )
+        summarized_message = Message(role="assistant", content=summary)
 
         # Reconstruct: system + first user msg + summary + recent messages
         head = [system_msg] if system_msg else []
@@ -339,6 +310,4 @@ class ContextManager:
             head.append(first_user_msg)
         self.items = head + [summarized_message] + recent_messages
 
-        self.context_length = (
-            len(self.system_prompt) // 4 + response.usage.completion_tokens
-        )
+        self.context_length = len(self.system_prompt) // 4 + len(summary) // 4

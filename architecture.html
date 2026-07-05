@@ -180,7 +180,7 @@ const NODES=[
   {id:'tool_router',label:'ToolRouter',type:'tool',x:12,y:660,w:148,h:50,
    desc:'Routes calls to built-in handlers or MCP clients. Manages tool specs for LLM schema, validates recipe gates before job launch, async MCP lifecycle.',file:'agent/core/tools.py:141'},
   {id:'sandbox_tools',label:'Sandbox Tools',sub:'create · bash · edit',type:'tool',x:192,y:660,w:156,h:50,
-   desc:'Interactive code execution: sandbox_create, bash, read, write, edit. Implementation varies by compute_backend (Modal Sandbox or HF Spaces).',file:'agent/tools/modal_sandbox_tool.py'},
+   desc:'Interactive code execution: sandbox_create, bash, read, write, edit. Backed by Modal Sandbox.',file:'agent/tools/modal_sandbox_tool.py'},
   {id:'jobs_tool',label:'hf_jobs',sub:'run · uv · docker',type:'tool',x:380,y:660,w:130,h:50,
    desc:'Batch compute: run (Python+deps), uv (uv runner), Docker. Hardware: cpu-basic, a10g-small, a100-large. Requires recipe validation gate.',file:'agent/tools/modal_jobs_tool.py'},
   {id:'research_tool',label:'Research Agent',type:'tool',x:542,y:660,w:155,h:50,

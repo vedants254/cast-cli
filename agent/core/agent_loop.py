@@ -4,32 +4,21 @@ Main agent implementation with integrated tool system and MCP support
 
 import asyncio
 import json
-import os
 import time
 from contextlib import contextmanager
 from typing import Generator
 
-from litellm import ChatCompletionMessageToolCall, Message
-from litellm.exceptions import ContextWindowExceededError
-
-# Opt-in verbose LiteLLM debug logging. Set LITELLM_DEBUG=1 in .env to surface
-# raw provider request/response bodies and HTTP status codes — useful for
-# diagnosing 4xx errors from custom OpenAI-compatible endpoints (Copilot, HF
-# Router, etc.) where LiteLLM normally swallows the upstream response body.
-if os.environ.get("LITELLM_DEBUG", "").lower() in ("1", "true", "yes"):
-    import litellm as _litellm
-
-    _litellm._turn_on_debug()
-
 import structlog
 
-from agent.backends.litellm_backend import _friendly_error_message
 from agent.backends.router import get_backend, is_sdk_model
 from agent.config import Config
 from agent.core.doom_loop import check_for_doom_loop
 from agent.core.session import Event, OpType, Session
 from agent.core.tools import ToolRouter
-from agent.tools.jobs_tool import CPU_FLAVORS
+from agent.llm.openrouter import ContextLengthError, _friendly_error_message
+from agent.llm.types import Message, ToolCall
+
+CPU_FLAVORS = {"cpu-basic", "cpu-upgrade"}
 
 try:
     from opentelemetry import trace as _otel_trace
@@ -51,9 +40,6 @@ def _maybe_span(name: str, **attrs: str) -> Generator[None, None, None]:
 
 
 logger = structlog.get_logger(__name__)
-
-ToolCall = ChatCompletionMessageToolCall
-
 
 def _validate_tool_args(tool_args: dict) -> tuple[bool, str | None]:
     """
@@ -343,7 +329,7 @@ class Handlers:
             messages = session.context_manager.get_messages()
             tools = session.tool_router.get_tool_specs_for_llm()
             try:
-                # ── Call the LLM via router (LiteLLM or Claude Agent SDK) ──
+                # ── Call the LLM via router (OpenRouter or Claude Code SDK) ──
                 logger.info(
                     "llm.call_start",
                     model=session.config.model_name,
@@ -679,10 +665,12 @@ class Handlers:
                         if tool_name == "hf_jobs" and isinstance(
                             tool_args.get("script"), str
                         ):
-                            from agent.tools.sandbox_tool import resolve_sandbox_script
+                            from agent.tools.modal_sandbox_tool import (
+                                resolve_modal_sandbox_script,
+                            )
 
                             sandbox = getattr(session, "sandbox", None)
-                            resolved, _ = await resolve_sandbox_script(
+                            resolved, _ = await resolve_modal_sandbox_script(
                                 sandbox, tool_args["script"]
                             )
                             if resolved:
@@ -713,10 +701,10 @@ class Handlers:
 
                 iteration += 1
 
-            except ContextWindowExceededError:
+            except ContextLengthError:
                 # Force compact and retry this iteration
                 logger.warning(
-                    "ContextWindowExceededError at iteration %d — forcing compaction "
+                    "Context length error at iteration %d — forcing compaction "
                     "(context_length=%d, max_context=%d, messages=%d)",
                     iteration,
                     session.context_manager.context_length,

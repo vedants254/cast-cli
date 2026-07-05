@@ -64,6 +64,8 @@ eval/
 # Project-specific
 session_logs/
 /logs
+cast.db
+app/cast.db
 hf-agent-leaderboard/
 skills/
 .claude/
