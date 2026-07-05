@@ -640,12 +640,14 @@ async def event_listener(
             elif event.event_type == "plan_update":
                 shimmer.stop()
                 plan_data = event.data.get("plan", []) if event.data else []
-                print_plan_update(plan_data)
+                owner = event.data.get("owner") if event.data else None
+                print_plan_update(plan_data, owner=owner)
 
             elif event.event_type == "plan_approval_required":
                 shimmer.stop()
                 stream_buf.discard()
                 plan_data = event.data.get("plan", []) if event.data else []
+                owner = event.data.get("owner") if event.data else None
 
                 if config and config.yolo_mode:
                     submission_id[0] += 1
@@ -659,7 +661,7 @@ async def event_listener(
                     console.print("  [bold yellow]yolo →[/bold yellow] plan auto-approved")
                     shimmer.start()
                 else:
-                    print_plan_approval(plan_data)
+                    print_plan_approval(plan_data, owner=owner)
                     try:
                         response = await prompt_session.prompt_async("> ")
                         response = response.strip().lower()
@@ -1195,7 +1197,8 @@ async def headless_main(
         elif event.event_type == "plan_update":
             shimmer.stop()
             plan_data = event.data.get("plan", []) if event.data else []
-            print_plan_update(plan_data)
+            owner = event.data.get("owner") if event.data else None
+            print_plan_update(plan_data, owner=owner)
         elif event.event_type == "approval_required":
             # Auto-approve everything in headless mode (safety net if yolo_mode
             # didn't prevent the approval event for some reason)

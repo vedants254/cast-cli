@@ -312,9 +312,14 @@ class BaseSubAgent:
                     args_str = json.dumps(tool_args)[:80]
                     await self._log(session, f"▸ {tool_name}  {args_str}")
 
-                    output, _success = await session.tool_router.call_tool(
-                        tool_name, tool_args, session=session
-                    )
+                    previous_owner = getattr(session, "_active_plan_owner", "main")
+                    session._active_plan_owner = self.config.name
+                    try:
+                        output, _success = await session.tool_router.call_tool(
+                            tool_name, tool_args, session=session
+                        )
+                    finally:
+                        session._active_plan_owner = previous_owner
                     tool_uses += 1
                     await self._log(session, f"tools:{tool_uses}")
                     if len(output) > self.config.output_truncate_len:
@@ -332,6 +337,27 @@ class BaseSubAgent:
                         name=tool_name,
                     )
                 )
+
+                if tool_name == "plan_tool" and tool_args.get("needs_approval"):
+                    from agent.tools.plan_tool import update_plan_status
+
+                    review = await session.wait_for_submission(OpType.PLAN_APPROVAL)
+                    if review.get("approved"):
+                        update_plan_status("approved", owner=self.config.name)
+                        await self._log(session, "Plan approved.")
+                    else:
+                        modifications = review.get("modifications", "")
+                        update_plan_status("revising", owner=self.config.name)
+                        messages.append(
+                            Message(
+                                role="user",
+                                content=(
+                                    f"Revise the plan with these changes: {modifications}\n"
+                                    "Call plan_tool again with needs_approval: true."
+                                ),
+                            )
+                        )
+                        await self._log(session, "Plan revision requested.")
 
         await self._log(session, "Iteration limit reached — extracting summary")
         messages.append(

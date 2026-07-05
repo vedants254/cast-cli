@@ -23,7 +23,7 @@ export interface SideChannelCallbacks {
   onUndoComplete: () => void;
   onCompacted: (oldTokens: number, newTokens: number) => void;
   onPlanUpdate: (plan: Array<{ id: string; content: string; status: string }>) => void;
-  onPlanApprovalRequired: (plan: Array<{ id: string; content: string; status: string }>, task?: string) => void;
+  onPlanApprovalRequired: (plan: Array<{ id: string; content: string; status: string }>, task?: string, owner?: string) => void;
   onSubAgentReviewRequired: (agent: string, task: string, result: string) => void;
   onToolLog: (tool: string, log: string) => void;
   onConnectionChange: (connected: boolean) => void;
@@ -136,6 +136,7 @@ function createEventToChunkStream(sideChannel: SideChannelCallbacks): TransformS
           sideChannel.onPlanApprovalRequired(
             (event.data?.plan as Array<{ id: string; content: string; status: string }>) || [],
             event.data?.task as string | undefined,
+            event.data?.owner as string | undefined,
           );
           break;
         }

@@ -287,11 +287,11 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         }
         updateSession(sessionId, updates);
       },
-      onPlanApprovalRequired: (plan, task) => {
+      onPlanApprovalRequired: (plan, task, owner) => {
         setNeedsAttention(sessionId, true);
         updateSession(sessionId, {
           activityStatus: { type: 'waiting-plan-approval' },
-          pendingPlanApproval: { plan: plan as Array<{ id: string; content: string; status: 'pending' | 'in_progress' | 'completed' }>, task },
+          pendingPlanApproval: { plan: plan as Array<{ id: string; content: string; status: 'pending' | 'in_progress' | 'completed' }>, task, owner },
         });
       },
       onSubAgentReviewRequired: (agent, task, result) => {
@@ -559,6 +559,7 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
                 sideChannel.onPlanApprovalRequired(
                   (event.data?.plan || []) as Array<{ id: string; content: string; status: string }>,
                   event.data?.task as string | undefined,
+                  event.data?.owner as string | undefined,
                 );
                 stopReconnect();
                 return;

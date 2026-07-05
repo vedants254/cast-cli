@@ -7,20 +7,28 @@ from agent.utils.terminal_display import format_plan_tool_output
 
 from .types import ToolResult
 
-_current_plan: List[Dict[str, str]] = []
+_current_plans: dict[str, List[Dict[str, str]]] = {}
 
 PLAN_DIR_NAME = ".cast"
 PLAN_FILE_NAME = "plan.md"
 
 
-def get_plan_path() -> Path:
-    return Path(PLAN_DIR_NAME) / PLAN_FILE_NAME
+def _safe_owner(owner: str) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "-" for ch in owner)
+    return safe or "main"
+
+
+def get_plan_path(owner: str = "main") -> Path:
+    if owner == "main":
+        return Path(PLAN_DIR_NAME) / PLAN_FILE_NAME
+    return Path(PLAN_DIR_NAME) / f"plan-{_safe_owner(owner)}.md"
 
 
 def _write_plan_file(
     todos: list[dict[str, str]],
     status: str = "in_progress",
     task: str = "",
+    owner: str = "main",
 ) -> None:
     plan_dir = Path(PLAN_DIR_NAME)
     plan_dir.mkdir(exist_ok=True)
@@ -28,6 +36,7 @@ def _write_plan_file(
     lines = [
         "---",
         f"status: {status}",
+        f"owner: {owner}",
         f"created: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
     ]
     if task:
@@ -44,12 +53,12 @@ def _write_plan_file(
         else:
             lines.append(f"- [ ] {t['content']}")
 
-    (plan_dir / PLAN_FILE_NAME).write_text("\n".join(lines) + "\n")
+    get_plan_path(owner).write_text("\n".join(lines) + "\n")
 
 
-def _read_plan_file() -> tuple[dict[str, str], list[dict[str, str]]]:
+def _read_plan_file(owner: str = "main") -> tuple[dict[str, str], list[dict[str, str]]]:
     """Read .cast/plan.md and return (frontmatter, todos)."""
-    plan_path = get_plan_path()
+    plan_path = get_plan_path(owner)
     if not plan_path.exists():
         return {}, []
 
@@ -83,10 +92,11 @@ class PlanTool:
         self.session = session
 
     async def execute(self, params: Dict[str, Any]) -> ToolResult:
-        global _current_plan
+        global _current_plans
 
         todos = params.get("todos", [])
         needs_approval = params.get("needs_approval", False)
+        owner = getattr(self.session, "_active_plan_owner", "main") if self.session else "main"
 
         for todo in todos:
             if not isinstance(todo, dict):
@@ -120,17 +130,17 @@ class PlanTool:
                     "isError": True,
                 }
 
-        _current_plan = todos
+        _current_plans[owner] = todos
 
         file_status = "pending_approval" if needs_approval else "in_progress"
         task_desc = params.get("task", "")
-        _write_plan_file(todos, status=file_status, task=task_desc)
+        _write_plan_file(todos, status=file_status, task=task_desc, owner=owner)
 
         if self.session:
             await self.session.send_event(
                 Event(
                     event_type="plan_update",
-                    data={"plan": todos},
+                    data={"plan": todos, "owner": owner},
                 )
             )
 
@@ -138,7 +148,7 @@ class PlanTool:
                 await self.session.send_event(
                     Event(
                         event_type="plan_approval_required",
-                        data={"plan": todos, "task": task_desc},
+                        data={"plan": todos, "task": task_desc, "owner": owner},
                     )
                 )
 
@@ -155,23 +165,23 @@ class PlanTool:
         }
 
 
-def get_current_plan() -> List[Dict[str, str]]:
-    global _current_plan
-    if not _current_plan:
-        _, todos = _read_plan_file()
-        _current_plan = todos
-    return _current_plan
+def get_current_plan(owner: str = "main") -> List[Dict[str, str]]:
+    global _current_plans
+    if owner not in _current_plans:
+        _, todos = _read_plan_file(owner)
+        _current_plans[owner] = todos
+    return _current_plans[owner]
 
 
-def get_plan_status() -> str:
-    frontmatter, _ = _read_plan_file()
+def get_plan_status(owner: str = "main") -> str:
+    frontmatter, _ = _read_plan_file(owner)
     return frontmatter.get("status", "none")
 
 
-def update_plan_status(status: str) -> None:
-    frontmatter, todos = _read_plan_file()
+def update_plan_status(status: str, owner: str = "main") -> None:
+    frontmatter, todos = _read_plan_file(owner)
     task = frontmatter.get("task", "")
-    _write_plan_file(todos, status=status, task=task)
+    _write_plan_file(todos, status=status, task=task, owner=owner)
 
 
 PLAN_TOOL_SPEC: dict[str, Any] = {

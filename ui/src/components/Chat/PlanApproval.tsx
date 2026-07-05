@@ -22,6 +22,9 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
   };
 
   const steps = data.plan;
+  const ownerLabel = data.owner && data.owner !== 'main'
+    ? `${data.owner.replace(/_/g, ' ')} plan`
+    : 'Plan';
 
   return (
     <div style={{
@@ -46,7 +49,7 @@ export default function PlanApproval({ data, onApprove, onModify, onReject }: Pl
           letterSpacing: '0.03em',
           textTransform: 'uppercase',
         }}>
-          Plan — approval required
+          {ownerLabel} — approval required
         </span>
         <span style={{
           fontSize: '0.69rem',

@@ -48,6 +48,7 @@ export interface LLMHealthError {
 export interface PendingPlanApproval {
   plan: Array<{ id: string; content: string; description?: string; status: 'pending' | 'in_progress' | 'completed' }>;
   task?: string;
+  owner?: string;
 }
 
 export interface PendingSubAgentReview {

@@ -241,13 +241,19 @@ def _format_plan_lines(plan: list[dict]) -> list[str]:
     return lines
 
 
-def print_plan_update(plan: list[dict]) -> None:
+def _plan_owner_label(owner: str | None = None) -> str:
+    if not owner or owner == "main":
+        return "Plan"
+    return f"{owner.replace('_', ' ')} plan"
+
+
+def print_plan_update(plan: list[dict], owner: str | None = None) -> None:
     """Print a compact checklist update from a plan_update event."""
     if not plan:
         return
 
     _console.print()
-    _console.print(f"{_I}[bold]Plan[/bold]")
+    _console.print(f"{_I}[bold]{_plan_owner_label(owner)}[/bold]")
     for line in _format_plan_lines(plan):
         _console.print(line)
 
@@ -338,10 +344,10 @@ def print_plan() -> None:
         _console.print(f"{_I}[dim]No active plan.[/dim]")
 
 
-def print_plan_approval(plan: list[dict]) -> None:
+def print_plan_approval(plan: list[dict], owner: str | None = None) -> None:
     """Display plan with approval prompt."""
     _console.print()
-    _console.print(f"{_I}[bold]Plan:[/bold]")
+    _console.print(f"{_I}[bold]{_plan_owner_label(owner)}:[/bold]")
     for t in plan:
         s = t.get("status", "pending")
         content = t.get("content", "")
