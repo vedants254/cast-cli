@@ -241,88 +241,48 @@ export default function AppLayout() {
       {/* Main content */}
       <div style={{ flexGrow: 1, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
         {/* Top bar */}
-        <div style={{
-          height: 48,
-          padding: '0 12px',
-          display: 'flex',
-          alignItems: 'center',
-          backgroundColor: 'var(--bg)',
-          zIndex: 100,
-          flexShrink: 0,
-        }}>
+        <div className="topbar">
           <button
+            className="icon-button"
+            title={isLeftSidebarOpen && !isMobile ? 'Collapse sidebar' : 'Open sidebar'}
             onClick={toggleLeftSidebar}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
-              display: 'flex', alignItems: 'center',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
           >
             {isLeftSidebarOpen && !isMobile ? <CaretLeft size={18} /> : <List size={18} />}
           </button>
 
           <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, color: 'var(--text)', letterSpacing: 0, fontSize: '1.35rem' }}>
+            <span className="brand-wordmark" style={{ fontSize: '1.35rem' }}>
               cast
             </span>
           </div>
 
           {activeSessionId && (
             <button
+              className="icon-button"
+              title="Export chat"
               onClick={handleExportChat}
-              style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                padding: 6, borderRadius: 6, color: 'var(--muted-text)',
-                display: 'flex', alignItems: 'center',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
             >
               <Export size={16} />
             </button>
           )}
           <button
+            className="icon-button"
             title="Secrets"
             onClick={() => setSettingsPanel('secrets')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
-              display: 'flex', alignItems: 'center',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
           >
             <Key size={16} />
           </button>
           <button
+            className="icon-button"
             title="Skills"
             onClick={() => setSettingsPanel('skills')}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
-              display: 'flex', alignItems: 'center',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
           >
             <BookOpen size={16} />
           </button>
           <button
+            className="icon-button"
+            title={themeMode === 'dark' ? 'Use light theme' : 'Use dark theme'}
             onClick={toggleTheme}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
-              display: 'flex', alignItems: 'center',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
           >
             {themeMode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>

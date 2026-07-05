@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle, PencilSimple, Plus, Trash, UploadSimple, X } from 'phosphor-react';
 
 import { apiFetch } from '@/utils/api';
@@ -81,29 +81,30 @@ export default function SkillsPanel({ onClose }: Props) {
   };
 
   return (
-    <div style={shellStyle}>
-      <div style={panelStyle}>
-        <header style={headerStyle}>
+    <div className="settings-overlay">
+      <div className="settings-panel">
+        <header className="settings-header">
           <div>
-            <h2 style={titleStyle}>Skills</h2>
+            <h2 className="settings-title">Skills</h2>
+            <p className="settings-subtitle">Upload markdown instructions and enable them for future agent runs.</p>
           </div>
-          <button title="Close" onClick={onClose} style={iconButtonStyle}><X size={18} /></button>
+          <button className="icon-button" title="Close" onClick={onClose}><X size={18} /></button>
         </header>
 
-        <div style={formStyle}>
+        <div className="settings-form-grid">
           <input
             placeholder="Skill name"
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            style={inputStyle}
+            className="field-input"
           />
           <input
             placeholder="When to use"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            style={inputStyle}
+            className="field-input"
           />
-          <label style={uploadStyle}>
+          <label className="secondary-button" style={{ whiteSpace: 'nowrap' }}>
             <UploadSimple size={16} /> Upload .md
             <input type="file" accept=".md,text/markdown,text/plain" onChange={(e) => loadFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
           </label>
@@ -112,85 +113,41 @@ export default function SkillsPanel({ onClose }: Props) {
           placeholder="Paste SKILL.md content"
           value={form.body}
           onChange={(e) => setForm({ ...form, body: e.target.value })}
-          style={textareaStyle}
+          className="field-textarea"
+          style={{ minHeight: 190, resize: 'vertical', fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace', fontSize: '0.82rem', lineHeight: 1.5 }}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-          <label style={checkStyle}>
+          <label style={{ color: 'var(--text)', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 7 }}>
             <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
             Enabled
           </label>
-          <button onClick={save} disabled={loading} style={primaryButtonStyle}>
+          <button onClick={save} disabled={loading} className="primary-button">
             <Plus size={16} /> {form.id ? 'Update skill' : 'Add skill'}
           </button>
         </div>
-        {error && <div style={errorStyle}>{error}</div>}
+        {error && <div className="error-text">{error}</div>}
 
-        <div style={listStyle}>
+        <div className="settings-list">
           {items.map((item) => (
-            <div key={item.id} style={rowStyle}>
-              <button title={item.enabled ? 'Disable' : 'Enable'} onClick={() => toggle(item).catch(() => setError('Toggle failed.'))} style={statusButtonStyle(item.enabled)}>
+            <div key={item.id} className="settings-row">
+              <button title={item.enabled ? 'Disable' : 'Enable'} onClick={() => toggle(item).catch(() => setError('Toggle failed.'))} className="icon-button" style={{ color: item.enabled ? 'var(--accent-green)' : 'var(--muted-text)' }}>
                 <CheckCircle size={18} />
               </button>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={nameStyle}>{item.name}</div>
-                <div style={metaStyle}>{item.description || 'No description provided.'}</div>
+                <div className="settings-name">{item.name}</div>
+                <div className="settings-meta">{item.description || 'No description provided.'}</div>
               </div>
-              <button title="Edit" style={iconButtonStyle} onClick={() => setForm({ id: item.id, name: item.name, description: item.description, body: item.body, enabled: item.enabled })}>
+              <button className="icon-button" title="Edit" onClick={() => setForm({ id: item.id, name: item.name, description: item.description, body: item.body, enabled: item.enabled })}>
                 <PencilSimple size={16} />
               </button>
-              <button title="Delete" style={iconButtonStyle} onClick={() => remove(item.id).catch(() => setError('Delete failed.'))}>
+              <button className="icon-button" title="Delete" onClick={() => remove(item.id).catch(() => setError('Delete failed.'))}>
                 <Trash size={16} />
               </button>
             </div>
           ))}
-          {items.length === 0 && <div style={emptyStyle}>No skills uploaded.</div>}
+          {items.length === 0 && <div className="empty-state">No skills uploaded.</div>}
         </div>
       </div>
     </div>
   );
 }
-
-const shellStyle: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  backgroundColor: 'rgba(0,0,0,0.28)',
-  zIndex: 2000,
-  display: 'flex',
-  justifyContent: 'flex-end',
-};
-
-const panelStyle: CSSProperties = {
-  width: 'min(680px, 100vw)',
-  height: '100%',
-  backgroundColor: 'var(--bg)',
-  borderLeft: '1px solid var(--border)',
-  padding: 20,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-  boxShadow: 'var(--shadow-2)',
-};
-
-const headerStyle: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' };
-const titleStyle: CSSProperties = { margin: 0, color: 'var(--text)', fontSize: '1.05rem', fontWeight: 700 };
-const formStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, alignItems: 'center' };
-const inputStyle: CSSProperties = { height: 36, border: '1px solid var(--border)', borderRadius: 6, backgroundColor: 'var(--surface)', color: 'var(--text)', padding: '0 10px', minWidth: 0 };
-const textareaStyle: CSSProperties = { minHeight: 180, resize: 'vertical', border: '1px solid var(--border)', borderRadius: 6, backgroundColor: 'var(--surface)', color: 'var(--text)', padding: 10, fontFamily: 'monospace', fontSize: '0.82rem', lineHeight: 1.45 };
-const primaryButtonStyle: CSSProperties = { height: 36, border: 'none', borderRadius: 6, backgroundColor: 'var(--accent)', color: '#fff', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' };
-const iconButtonStyle: CSSProperties = { border: 'none', background: 'transparent', color: 'var(--muted-text)', cursor: 'pointer', padding: 6, borderRadius: 6, display: 'flex' };
-const uploadStyle: CSSProperties = { height: 36, border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' };
-const checkStyle: CSSProperties = { color: 'var(--text)', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6 };
-const errorStyle: CSSProperties = { color: 'var(--accent-red)', fontSize: '0.78rem' };
-const listStyle: CSSProperties = { overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 8 };
-const rowStyle: CSSProperties = { border: '1px solid var(--border)', borderRadius: 6, padding: 10, display: 'flex', gap: 8, alignItems: 'center' };
-const nameStyle: CSSProperties = { color: 'var(--text)', fontWeight: 650, fontSize: '0.86rem', wordBreak: 'break-word' };
-const metaStyle: CSSProperties = { color: 'var(--muted-text)', fontSize: '0.76rem', marginTop: 2 };
-const emptyStyle: CSSProperties = { color: 'var(--muted-text)', fontSize: '0.82rem', padding: 12 };
-const statusButtonStyle = (enabled: boolean): CSSProperties => ({
-  border: 'none',
-  background: 'transparent',
-  color: enabled ? 'var(--accent-green)' : 'var(--muted-text)',
-  cursor: 'pointer',
-  padding: 4,
-  display: 'flex',
-});

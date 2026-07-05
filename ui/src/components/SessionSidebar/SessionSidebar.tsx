@@ -92,10 +92,10 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
     new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg)' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--surface-subtle)', borderRight: '1px solid var(--border)' }}>
       {/* Header */}
-      <div style={{ padding: '20px 16px 6px' }}>
-        <span style={{ fontFamily: '"Nippo", sans-serif', fontWeight: 700, fontSize: '1.1rem', color: 'var(--text)', letterSpacing: 0 }}>cast</span>
+      <div style={{ padding: '18px 16px 7px' }}>
+        <span className="brand-wordmark" style={{ fontSize: '1.08rem' }}>cast</span>
       </div>
 
       <div style={{ padding: '4px 16px 8px' }}>
@@ -128,7 +128,8 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
           .sidebar-scroll::-webkit-scrollbar { width: 4px; }
           .sidebar-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
           .session-item .session-delete { opacity: 0; transition: opacity 0.12s; }
-          .session-item:hover .session-delete { opacity: 1; }
+          .session-item:hover .session-delete,
+          .session-item:focus-within .session-delete { opacity: 1; }
         `}</style>
 
         {sessions.length === 0 ? (
@@ -152,11 +153,12 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
                   alignItems: 'center',
                   gap: 8,
                   padding: '6px 10px',
-                  marginBottom: 1,
-                  borderRadius: 6,
+                  marginBottom: 3,
+                  borderRadius: 8,
                   cursor: 'pointer',
-                  transition: 'background-color 0.1s ease',
-                  backgroundColor: isSelected ? 'var(--hover-bg)' : 'transparent',
+                  border: `1px solid ${isSelected ? 'var(--border)' : 'transparent'}`,
+                  transition: 'background-color 0.1s ease, border-color 0.1s ease',
+                  backgroundColor: isSelected ? 'var(--surface)' : 'transparent',
                 }}
                 onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--hover-bg)'; }}
                 onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
@@ -201,16 +203,13 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
 
       <div style={{ padding: '8px 10px', flexShrink: 0 }}>
         <button
+          className="primary-button"
           onClick={handleNewSession}
           disabled={isCreatingSession}
           style={{
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-            width: '100%', padding: '7px 12px',
-            border: 'none', borderRadius: 6,
-            backgroundColor: 'var(--accent)', color: '#fff',
-            fontSize: '0.78rem', fontWeight: 500,
+            width: '100%',
+            minHeight: 38,
             cursor: isCreatingSession ? 'not-allowed' : 'pointer',
-            transition: 'opacity 0.12s ease',
             opacity: isCreatingSession ? 0.5 : 1,
           }}
         >

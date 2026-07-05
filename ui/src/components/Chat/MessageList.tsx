@@ -29,7 +29,7 @@ function WelcomeGreeting() {
   const greeting = firstName ? `${getGreeting()}, ${firstName}` : getGreeting();
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ paddingBottom: 80 }}>
+    <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ paddingBottom: 80, textAlign: 'center' }}>
       <h1 style={{
         fontFamily: '"Nippo", sans-serif',
         fontSize: '2.2rem',
@@ -44,6 +44,21 @@ function WelcomeGreeting() {
       <p style={{ color: 'var(--muted-text)', fontSize: '1rem', margin: 0, fontWeight: 400 }}>
         What would you like to build today?
       </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 }}>
+        {['Research', 'Train', 'Evaluate', 'Ship'].map((label) => (
+          <span key={label} style={{
+            border: '1px solid var(--border)',
+            borderRadius: 999,
+            color: 'var(--muted-text)',
+            background: 'var(--surface)',
+            fontSize: '0.72rem',
+            fontWeight: 620,
+            padding: '3px 10px',
+          }}>
+            {label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -109,7 +124,7 @@ export default function MessageList({ messages, isProcessing, approveTools, onUn
   return (
     <div
       ref={scrollContainerRef}
-      style={{ flex: 1, overflow: 'auto', padding: '16px 8px 24px', display: 'flex', flexDirection: 'column' }}
+      style={{ flex: 1, overflow: 'auto', padding: '20px 8px 24px', display: 'flex', flexDirection: 'column' }}
     >
       <div style={{
         maxWidth: 840,

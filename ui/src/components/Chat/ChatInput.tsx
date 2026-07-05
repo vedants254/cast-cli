@@ -135,8 +135,9 @@ export default function ChatInput({
   return (
     <div style={{ paddingBottom: 20, paddingTop: 8, position: 'relative', zIndex: 10 }}>
       <style>{`
-        .composer:focus-within { border-color: var(--border-hover) !important; }
+        .composer:focus-within { border-color: var(--border-hover) !important; box-shadow: var(--shadow-1), var(--focus); }
         .composer textarea::placeholder { color: var(--muted-text); opacity: 0.5; }
+        .model-trigger:hover { background: var(--hover-bg); border-color: var(--border-hover); }
       `}</style>
       <div style={{ maxWidth: 840, margin: '0 auto', width: '100%', padding: '0 8px' }}>
         <div
@@ -146,10 +147,11 @@ export default function ChatInput({
             gap: 8,
             alignItems: 'flex-end',
             backgroundColor: 'var(--composer-bg)',
-            borderRadius: 10,
-            padding: '10px 12px',
+            borderRadius: 14,
+            padding: '11px 12px',
             border: '1px solid var(--border)',
-            transition: 'border-color 0.15s ease',
+            boxShadow: 'var(--shadow-1)',
+            transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
           }}
         >
           <textarea
@@ -181,7 +183,7 @@ export default function ChatInput({
               onClick={onStop}
               style={{
                 flexShrink: 0, padding: 7, borderRadius: 7,
-                border: 'none', background: 'none', cursor: 'pointer',
+                border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer',
                 color: 'var(--muted-text)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 position: 'relative',
@@ -203,7 +205,7 @@ export default function ChatInput({
               disabled={disabled || !hasInput}
               style={{
                 flexShrink: 0, width: 30, height: 30, borderRadius: 7,
-                border: 'none',
+                border: hasInput ? '1px solid var(--accent)' : '1px solid transparent',
                 cursor: (hasInput && !disabled) ? 'pointer' : 'default',
                 backgroundColor: hasInput ? 'var(--accent)' : 'transparent',
                 color: hasInput ? '#fff' : 'var(--muted-text)',
@@ -220,20 +222,25 @@ export default function ChatInput({
         {/* Model selector */}
         <div ref={menuRef} style={{ position: 'relative' }}>
           <div
+            className="model-trigger"
             onClick={() => setMenuOpen((o) => !o)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              marginTop: 6, gap: 5,
-              opacity: 0.7, cursor: 'pointer', transition: 'opacity 0.15s',
+              width: 'fit-content',
+              margin: '7px auto 0',
+              gap: 6,
+              cursor: 'pointer',
+              transition: 'background-color 0.15s ease, border-color 0.15s ease',
+              border: '1px solid transparent',
+              borderRadius: 999,
+              padding: '3px 9px',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.7')}
           >
             <div style={{
               width: 7, height: 7, borderRadius: 2, flexShrink: 0,
               backgroundColor: PROVIDER_COLORS[selectedModel?.provider] || 'var(--muted-text)',
             }} />
-            <span style={{ fontSize: '0.7rem', color: 'var(--muted-text)', fontWeight: 500 }}>{selectedModel?.label}</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--muted-text)', fontWeight: 580 }}>{selectedModel?.label}</span>
             <CaretDown size={12} style={{ color: 'var(--muted-text)' }} />
           </div>
 
@@ -246,8 +253,9 @@ export default function ChatInput({
               marginBottom: 6,
               backgroundColor: 'var(--surface)',
               boxShadow: 'var(--shadow-2)',
-              borderRadius: 8,
-              minWidth: 240,
+              border: '1px solid var(--border)',
+              borderRadius: 10,
+              minWidth: 260,
               maxHeight: 300,
               overflowY: 'auto',
               zIndex: 100,
