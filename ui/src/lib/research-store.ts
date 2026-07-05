@@ -1,22 +1,22 @@
 /**
- * Persist research sub-agent state (steps + stats) per session.
- * Survives page refresh so the rolling display isn't lost mid-research.
+ * Persist sub-agent state (steps + stats) per session.
+ * Survives page refresh so the rolling display isn't lost mid-run.
  */
-import type { PerSessionState } from '@/store/agentStore';
+import type { SubAgentStats } from '@/store/agentStore';
 
 /** Max steps to keep in storage and display. Single source of truth. */
 export const RESEARCH_MAX_STEPS = 4;
 
-const STORAGE_KEY = 'cast-research';
+const STORAGE_KEY = 'cast-subagents';
 
-type ResearchState = {
-  steps: string[];
-  stats: PerSessionState['researchStats'];
+export type SubAgentRunState = {
+  steps: Record<string, string[]>;
+  stats: Record<string, SubAgentStats>;
 };
 
-type ResearchMap = Record<string, ResearchState>;
+type SubAgentMap = Record<string, SubAgentRunState>;
 
-function readAll(): ResearchMap {
+function readAll(): SubAgentMap {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
@@ -25,32 +25,41 @@ function readAll(): ResearchMap {
   }
 }
 
-function writeAll(map: ResearchMap): void {
+function writeAll(map: SubAgentMap): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch { /* quota exceeded — ignore */ }
 }
 
-export function saveResearch(
+export function saveSubAgents(
   sessionId: string,
-  steps: string[],
-  stats: PerSessionState['researchStats'],
+  steps: Record<string, string[]>,
+  stats: Record<string, SubAgentStats>,
 ): void {
   const map = readAll();
   map[sessionId] = {
-    steps: steps.slice(-RESEARCH_MAX_STEPS),
+    steps: Object.fromEntries(
+      Object.entries(steps).map(([agent, agentSteps]) => [
+        agent,
+        agentSteps.slice(-RESEARCH_MAX_STEPS),
+      ]),
+    ),
     stats,
   };
   writeAll(map);
 }
 
-export function loadResearch(sessionId: string): ResearchState | null {
+export function loadSubAgents(sessionId: string): SubAgentRunState | null {
   const map = readAll();
   return map[sessionId] ?? null;
 }
 
-export function clearResearch(sessionId: string): void {
+export function clearSubAgents(sessionId: string): void {
   const map = readAll();
   delete map[sessionId];
   writeAll(map);
 }
+
+export const saveResearch = saveSubAgents;
+export const loadResearch = loadSubAgents;
+export const clearResearch = clearSubAgents;

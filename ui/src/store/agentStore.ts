@@ -67,6 +67,13 @@ export type ActivityStatus =
   | { type: 'cancelled' }
   | { type: 'killed' };
 
+export interface SubAgentStats {
+  toolCount: number;
+  tokenCount: number;
+  startedAt: number | null;
+  finalElapsed: number | null;
+}
+
 /** State that is tracked per-session (each session has its own copy). */
 export interface PerSessionState {
   isProcessing: boolean;
@@ -77,10 +84,10 @@ export interface PerSessionState {
   plan: PlanItem[];
   pendingPlanApproval: PendingPlanApproval | null;
   pendingSubAgentReview: PendingSubAgentReview | null;
-  /** Steps completed by the research sub-agent (tool_log events). */
-  researchSteps: string[];
-  /** Live stats from the research sub-agent. */
-  researchStats: { toolCount: number; tokenCount: number; startedAt: number | null; finalElapsed: number | null };
+  /** Steps completed by sub-agents (tool_log events), keyed by agent name. */
+  subagentSteps: Record<string, string[]>;
+  /** Live stats from sub-agents, keyed by agent name. */
+  subagentStats: Record<string, SubAgentStats>;
 }
 
 const defaultSessionState: PerSessionState = {
@@ -92,8 +99,8 @@ const defaultSessionState: PerSessionState = {
   plan: [],
   pendingPlanApproval: null,
   pendingSubAgentReview: null,
-  researchSteps: [],
-  researchStats: { toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null },
+  subagentSteps: {},
+  subagentStats: {},
 };
 
 interface AgentStore {
@@ -319,8 +326,8 @@ export const useAgentStore = create<AgentStore>()((set, get) => ({
         plan: state.plan,
         pendingPlanApproval: state.sessionStates[state.activeSessionId]?.pendingPlanApproval ?? null,
         pendingSubAgentReview: state.sessionStates[state.activeSessionId]?.pendingSubAgentReview ?? null,
-        researchSteps: state.sessionStates[state.activeSessionId]?.researchSteps ?? [],
-        researchStats: state.sessionStates[state.activeSessionId]?.researchStats ?? defaultSessionState.researchStats,
+        subagentSteps: state.sessionStates[state.activeSessionId]?.subagentSteps ?? {},
+        subagentStats: state.sessionStates[state.activeSessionId]?.subagentStats ?? {},
       };
     }
 

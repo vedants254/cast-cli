@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle, WarningCircle, ArrowSquareOut, Hourglass, PaperPlaneRight, ProhibitInset } from 'phosphor-react';
 import { useAgentStore } from '@/store/agentStore';
+import type { SubAgentStats } from '@/store/agentStore';
 import { useLayoutStore } from '@/store/layoutStore';
 import { logger } from '@/utils/logger';
 import { RESEARCH_MAX_STEPS } from '@/lib/research-store';
@@ -8,6 +9,16 @@ import type { UIMessage } from 'ai';
 
 type DynamicToolPart = Extract<UIMessage['parts'][number], { type: 'dynamic-tool' }>;
 type ToolPartState = DynamicToolPart['state'];
+const SUBAGENT_TOOLS = new Set(['research', 'web_research', 'data_agent']);
+const DEFAULT_SUBAGENT_STATS: SubAgentStats = { toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null };
+
+function isSubAgentTool(toolName: string): boolean {
+  return SUBAGENT_TOOLS.has(toolName);
+}
+
+function formatSubAgentName(name: string): string {
+  return name.replace(/_/g, ' ');
+}
 
 function isCancelledTool(tool: DynamicToolPart): boolean {
   return tool.state === 'output-error' &&
@@ -119,6 +130,29 @@ function ResearchSteps({ steps, isRunning }: { steps: string[]; isRunning: boole
         );
       })}
     </div>
+  );
+}
+
+function SubAgentStatusChip({
+  stats,
+  isDone,
+  displayState,
+}: {
+  stats: SubAgentStats;
+  isDone: boolean;
+  displayState: ToolPartState | 'output-denied';
+}) {
+  const liveElapsed = useElapsed(stats.startedAt);
+  const label = !isDone
+    ? researchChipLabel(stats, liveElapsed)
+    : stats.finalElapsed !== null
+      ? researchChipLabel({ ...stats, startedAt: null }, null)
+      : null;
+  if (!label) return null;
+  return (
+    <span style={{ padding: '2px 6px', borderRadius: 10, fontSize: '0.65rem', fontWeight: 600, background: displayState === 'output-available' ? 'rgba(5,150,105,0.08)' : 'var(--accent-yellow-weak)', color: statusColor(displayState as ToolPartState), letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+      {label}
+    </span>
   );
 }
 
@@ -263,15 +297,14 @@ function InlineApproval({ toolCallId, toolName, input, scriptLabel, onResolve }:
 
 export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProps) {
   const { setPanel, lockPanel, getJobUrl, getEditedScript, setJobStatus, getJobStatus, setToolError, getToolError, setToolRejected, getToolRejected } = useAgentStore();
-  const researchSteps = useAgentStore(s => {
+  const subagentSteps = useAgentStore(s => {
     const activeId = s.activeSessionId;
-    return activeId ? (s.sessionStates[activeId]?.researchSteps) : undefined;
-  }) ?? EMPTY_STEPS;
-  const researchStats = useAgentStore(s => {
+    return activeId ? (s.sessionStates[activeId]?.subagentSteps) : undefined;
+  }) ?? {};
+  const subagentStats = useAgentStore(s => {
     const activeId = s.activeSessionId;
-    return activeId ? s.sessionStates[activeId]?.researchStats : undefined;
-  }) ?? { toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null };
-  const liveElapsed = useElapsed(researchStats.startedAt);
+    return activeId ? s.sessionStates[activeId]?.subagentStats : undefined;
+  }) ?? {};
   const isProcessing = useAgentStore(s => s.isProcessing);
   const { setRightPanelOpen, setLeftSidebarOpen } = useLayoutStore();
 
@@ -312,7 +345,7 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
       scriptMap[id] = hfJobs.length > 1 ? `Script ${i + 1}` : 'Script';
       displayMap[id] = hfJobs.length > 1 ? `hf_jobs #${i + 1}` : 'hf_jobs';
     }
-    for (const t of tools) { if (t.toolName === 'research') displayMap[t.toolCallId] = 'research'; }
+    for (const t of tools) { if (isSubAgentTool(t.toolName)) displayMap[t.toolCallId] = formatSubAgentName(t.toolName); }
     return { scriptLabelMap: scriptMap, toolDisplayMap: displayMap };
   }, [tools]);
 
@@ -452,11 +485,19 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
                 </span>
 
                 {(() => {
-                  const researchDone = cancelled || state === 'output-available' || state === 'output-error' || state === 'output-denied';
-                  const researchLabel = tool.toolName === 'research' && !researchDone ? researchChipLabel(researchStats, liveElapsed) : (tool.toolName === 'research' && researchDone && researchStats.finalElapsed !== null) ? researchChipLabel({ ...researchStats, startedAt: null }, null) : null;
-                  const chipLabel = researchLabel || label;
+                  const isSubAgent = isSubAgentTool(tool.toolName);
+                  if (isSubAgent && !(cancelled || isRejected || hasError)) {
+                    return (
+                      <SubAgentStatusChip
+                        stats={subagentStats[tool.toolName] ?? DEFAULT_SUBAGENT_STATS}
+                        isDone={state === 'output-available' || state === 'output-error' || state === 'output-denied'}
+                        displayState={displayState as ToolPartState | 'output-denied'}
+                      />
+                    );
+                  }
+                  const chipLabel = label;
                   if (!chipLabel || (tool.toolName === 'hf_jobs' && jobMeta.jobStatus)) return null;
-                  const chipBg = (cancelled || isRejected) ? 'var(--hover-bg)' : hasError ? 'rgba(220,38,38,0.08)' : (researchLabel && displayState === 'output-available') ? 'rgba(5,150,105,0.08)' : 'var(--accent-yellow-weak)';
+                  const chipBg = (cancelled || isRejected) ? 'var(--hover-bg)' : hasError ? 'rgba(220,38,38,0.08)' : 'var(--accent-yellow-weak)';
                   const chipColor = (cancelled || isRejected) ? 'var(--muted-text)' : hasError ? 'var(--accent-red)' : statusColor(displayState as ToolPartState);
                   return (
                     <span style={{ padding: '2px 6px', borderRadius: 10, fontSize: '0.65rem', fontWeight: 600, background: chipBg, color: chipColor, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
@@ -481,8 +522,11 @@ export default function ToolCallGroup({ tools, approveTools }: ToolCallGroupProp
                 {clickable && !isPending && <ArrowSquareOut size={14} style={{ color: 'var(--muted-text)', opacity: 0.6, flexShrink: 0 }} />}
               </div>
 
-              {tool.toolName === 'research' && !cancelled && state !== 'output-available' && state !== 'output-error' && state !== 'output-denied' && (
-                <ResearchSteps steps={researchSteps} isRunning={researchStats.startedAt !== null} />
+              {isSubAgentTool(tool.toolName) && !cancelled && state !== 'output-available' && state !== 'output-error' && state !== 'output-denied' && (
+                <ResearchSteps
+                  steps={subagentSteps[tool.toolName] ?? EMPTY_STEPS}
+                  isRunning={(subagentStats[tool.toolName] ?? DEFAULT_SUBAGENT_STATS).startedAt !== null}
+                />
               )}
 
               {isPending && !localDecision && !isSubmitting && (

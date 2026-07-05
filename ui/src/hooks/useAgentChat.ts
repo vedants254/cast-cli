@@ -12,13 +12,16 @@ import { useChat } from '@ai-sdk/react';
 import { type UIMessage, lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai';
 import { SSEChatTransport, type SideChannelCallbacks } from '@/lib/sse-chat-transport';
 import { loadMessages, saveMessages } from '@/lib/chat-message-store';
-import { saveResearch, loadResearch, clearResearch, RESEARCH_MAX_STEPS } from '@/lib/research-store';
+import { saveSubAgents, loadSubAgents, clearSubAgents, RESEARCH_MAX_STEPS } from '@/lib/research-store';
 import { llmMessagesToUIMessages } from '@/lib/convert-llm-messages';
 import { apiFetch } from '@/utils/api';
 import { useAgentStore } from '@/store/agentStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useLayoutStore } from '@/store/layoutStore';
 import { logger } from '@/utils/logger';
+
+const SUBAGENT_TOOLS = new Set(['research', 'web_research', 'data_agent']);
+const emptySubagentStats = () => ({ toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null });
 
 interface UseAgentChatOptions {
   sessionId: string;
@@ -87,45 +90,53 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         }
       },
       onToolLog: (tool: string, log: string) => {
-        // Research sub-agent: parse stats vs step logs
-        if (tool === 'research') {
+        // Sub-agents: parse stats vs step logs
+        if (SUBAGENT_TOOLS.has(tool)) {
           const sessState = useAgentStore.getState().getSessionState(sessionId);
-          const stats = { ...sessState.researchStats };
+          const allStats = { ...sessState.subagentStats };
+          const allSteps = { ...sessState.subagentSteps };
+          const stats = { ...(allStats[tool] ?? emptySubagentStats()) };
 
-          if (log === 'Starting research sub-agent...') {
-            const newStats = { toolCount: 0, tokenCount: 0, startedAt: Date.now(), finalElapsed: null };
+          if (log === `Starting ${tool} sub-agent...`) {
+            const newStats = { ...emptySubagentStats(), startedAt: Date.now() };
+            const nextSteps = { ...allSteps, [tool]: [] };
+            const nextStats = { ...allStats, [tool]: newStats };
             updateSession(sessionId, {
-              researchSteps: [],
-              researchStats: newStats,
-              activityStatus: { type: 'tool', toolName: 'research', description: log },
+              subagentSteps: nextSteps,
+              subagentStats: nextStats,
+              activityStatus: { type: 'tool', toolName: tool, description: log },
             });
-            saveResearch(sessionId, [], newStats);
+            saveSubAgents(sessionId, nextSteps, nextStats);
           } else if (log.startsWith('tokens:')) {
             stats.tokenCount = parseInt(log.slice(7), 10);
-            updateSession(sessionId, { researchStats: stats });
-            saveResearch(sessionId, sessState.researchSteps, stats);
+            const nextStats = { ...allStats, [tool]: stats };
+            updateSession(sessionId, { subagentStats: nextStats });
+            saveSubAgents(sessionId, allSteps, nextStats);
           } else if (log.startsWith('tools:')) {
             stats.toolCount = parseInt(log.slice(6), 10);
-            updateSession(sessionId, { researchStats: stats });
-            saveResearch(sessionId, sessState.researchSteps, stats);
-          } else if (log === 'Research complete.') {
+            const nextStats = { ...allStats, [tool]: stats };
+            updateSession(sessionId, { subagentStats: nextStats });
+            saveSubAgents(sessionId, allSteps, nextStats);
+          } else if (log === `${tool} complete.`) {
             const elapsed = stats.startedAt
               ? Math.round((Date.now() - stats.startedAt) / 1000)
               : null;
             const doneStats = { ...stats, startedAt: null, finalElapsed: elapsed };
+            const nextStats = { ...allStats, [tool]: doneStats };
             updateSession(sessionId, {
-              researchStats: doneStats,
-              activityStatus: { type: 'tool', toolName: 'research', description: log },
+              subagentStats: nextStats,
+              activityStatus: { type: 'tool', toolName: tool, description: log },
             });
-            clearResearch(sessionId);
+            saveSubAgents(sessionId, allSteps, nextStats);
           } else {
             // Regular tool call step — append (trim to max)
-            const steps = [...sessState.researchSteps, log].slice(-RESEARCH_MAX_STEPS);
+            const steps = [...(allSteps[tool] ?? []), log].slice(-RESEARCH_MAX_STEPS);
+            const nextSteps = { ...allSteps, [tool]: steps };
             updateSession(sessionId, {
-              researchSteps: steps,
-              activityStatus: { type: 'tool', toolName: 'research', description: log },
+              subagentSteps: nextSteps,
+              activityStatus: { type: 'tool', toolName: tool, description: log },
             });
-            saveResearch(sessionId, steps, stats);
+            saveSubAgents(sessionId, nextSteps, allStats);
           }
           return;
         }
@@ -268,10 +279,11 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         const updates: Partial<import('@/store/agentStore').PerSessionState> = {
           activityStatus: { type: 'tool', toolName, description },
         };
-        // Clear research steps + stats when a new research call starts
-        if (toolName === 'research') {
-          updates.researchSteps = [];
-          updates.researchStats = { toolCount: 0, tokenCount: 0, startedAt: null, finalElapsed: null };
+        // Clear sub-agent steps + stats when a new sub-agent call starts.
+        if (SUBAGENT_TOOLS.has(toolName)) {
+          const sessState = useAgentStore.getState().getSessionState(sessionId);
+          updates.subagentSteps = { ...sessState.subagentSteps, [toolName]: [] };
+          updates.subagentStats = { ...sessState.subagentStats, [toolName]: emptySubagentStats() };
         }
         updateSession(sessionId, updates);
       },
@@ -394,25 +406,28 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         // results make tools look "done" even when the agent is still
         // mid-turn and about to call more tools.
         if (backendIsProcessing) {
-          // Restore research sub-agent state alongside isProcessing in one
+          // Restore sub-agent state alongside isProcessing in one
           // atomic update so the UI never sees isProcessing=false with stale
           // tool states (which would coerce them to 'output-available').
-          const savedResearch = loadResearch(sessionId);
+          const savedSubAgents = loadSubAgents(sessionId);
+          const runningAgent = savedSubAgents
+            ? Object.entries(savedSubAgents.stats).find(([, stats]) => stats.startedAt !== null)?.[0]
+            : null;
           updateSession(sessionId, {
             isProcessing: true,
-            activityStatus: savedResearch?.stats.startedAt
-              ? { type: 'tool', toolName: 'research', description: 'Resuming research...' }
+            activityStatus: runningAgent
+              ? { type: 'tool', toolName: runningAgent, description: `Resuming ${runningAgent}...` }
               : { type: 'thinking' },
-            ...(savedResearch && {
-              researchSteps: savedResearch.steps,
-              researchStats: savedResearch.stats,
+            ...(savedSubAgents && {
+              subagentSteps: savedSubAgents.steps,
+              subagentStats: savedSubAgents.stats,
             }),
           });
         } else if (pendingIds && pendingIds.size > 0) {
           updateSession(sessionId, { activityStatus: { type: 'waiting-approval' } });
-          clearResearch(sessionId);
+          clearSubAgents(sessionId);
         } else {
-          clearResearch(sessionId);
+          clearSubAgents(sessionId);
         }
       } catch {
         /* backend unreachable -- localStorage fallback is fine */
