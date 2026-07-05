@@ -425,6 +425,12 @@ select:focus-visible {
   opacity: 0.5;
 }
 
+.composer textarea:focus,
+.composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .model-trigger:hover {
   background: var(--hover-bg);
   border-color: var(--border-hover);

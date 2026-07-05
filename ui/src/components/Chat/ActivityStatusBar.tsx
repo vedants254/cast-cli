@@ -79,6 +79,19 @@ function formatResearchStatus(raw: string): string {
   return 'Researching';
 }
 
+function formatErrorStatus(message: string): string {
+  if (/OPENROUTER_API_KEY is not set/i.test(message)) {
+    return 'OPENROUTER_API_KEY is not set';
+  }
+  if (/unknown message type:\s*rate_limit_event/i.test(message)) {
+    return 'Claude Code is rate limited';
+  }
+  return message
+    .split(/\n|Traceback/i)[0]
+    .trim()
+    .slice(0, 180) || 'The model request failed';
+}
+
 function statusLabel(status: ActivityStatus): string {
   switch (status.type) {
     case 'thinking': return 'Thinking';
@@ -97,6 +110,7 @@ function statusLabel(status: ActivityStatus): string {
     case 'waiting-plan-approval': return 'Reviewing plan';
     case 'waiting-subagent-review': return 'Reviewing sub-agent results';
     case 'cancelled': return 'What should the agent do instead?';
+    case 'error': return formatErrorStatus(status.message);
     case 'killed': return 'Session killed';
     default: return '';
   }
@@ -108,23 +122,25 @@ export default function ActivityStatusBar() {
   if (activityStatus.type === 'idle') return null;
 
   const label = statusLabel(activityStatus);
+  const isError = activityStatus.type === 'error';
 
   return (
     <div className="px-2 py-1 min-h-[28px] flex items-center">
       <span
         style={{
           fontSize: '0.72rem',
-          fontWeight: 500,
+          fontWeight: isError ? 600 : 500,
           letterSpacing: '0.01em',
-          background: 'linear-gradient(90deg, var(--muted-text) 30%, var(--accent) 50%, var(--muted-text) 70%)',
-          backgroundSize: '250% 100%',
-          backgroundClip: 'text',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          animation: 'shimmer 4s ease-in-out infinite',
+          color: isError ? 'var(--accent-red)' : undefined,
+          background: isError ? undefined : 'linear-gradient(90deg, var(--muted-text) 30%, var(--accent) 50%, var(--muted-text) 70%)',
+          backgroundSize: isError ? undefined : '250% 100%',
+          backgroundClip: isError ? undefined : 'text',
+          WebkitBackgroundClip: isError ? undefined : 'text',
+          WebkitTextFillColor: isError ? undefined : 'transparent',
+          animation: isError ? undefined : 'shimmer 4s ease-in-out infinite',
         }}
       >
-        {label}{activityStatus.type !== 'cancelled' && '...'}
+        {label}{activityStatus.type !== 'cancelled' && activityStatus.type !== 'error' && '...'}
       </span>
     </div>
   );

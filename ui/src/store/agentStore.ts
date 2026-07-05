@@ -66,6 +66,7 @@ export type ActivityStatus =
   | { type: 'waiting-subagent-review' }
   | { type: 'streaming' }
   | { type: 'cancelled' }
+  | { type: 'error'; message: string }
   | { type: 'killed' };
 
 export interface SubAgentStats {
@@ -278,7 +279,15 @@ export const useAgentStore = create<AgentStore>()((set, get) => ({
     // Apply the processing→idle side effect
     const processingCleared = 'isProcessing' in updates && !updates.isProcessing;
     if (processingCleared) {
-      if (updated.activityStatus.type !== 'waiting-approval' && updated.activityStatus.type !== 'cancelled') {
+      const preserveStatus = [
+        'waiting-approval',
+        'waiting-plan-approval',
+        'waiting-subagent-review',
+        'cancelled',
+        'error',
+        'killed',
+      ].includes(updated.activityStatus.type);
+      if (!preserveStatus) {
         updated.activityStatus = { type: 'idle' };
       }
     }
@@ -360,7 +369,14 @@ export const useAgentStore = create<AgentStore>()((set, get) => ({
 
   setProcessing: (isProcessing) => {
     const current = get().activityStatus;
-    const preserveStatus = current.type === 'waiting-approval' || current.type === 'cancelled';
+    const preserveStatus = [
+      'waiting-approval',
+      'waiting-plan-approval',
+      'waiting-subagent-review',
+      'cancelled',
+      'error',
+      'killed',
+    ].includes(current.type);
     set({ isProcessing, ...(!isProcessing && !preserveStatus ? { activityStatus: { type: 'idle' } } : {}) });
   },
   setConnected: (isConnected) => set({ isConnected }),

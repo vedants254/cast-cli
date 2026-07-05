@@ -61,7 +61,10 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
         }
       },
       onError: (error: string) => {
-        updateSession(sessionId, { isProcessing: false });
+        updateSession(sessionId, {
+          isProcessing: false,
+          activityStatus: { type: 'error', message: error },
+        });
         if (isActiveRef.current) {
           useAgentStore.getState().setError(error);
         }
@@ -354,7 +357,10 @@ export function useAgentChat({ sessionId, isActive, onReady, onError, onSessionD
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onError: (error) => {
       logger.error('useChat error:', error);
-      updateSession(sessionId, { isProcessing: false });
+      updateSession(sessionId, {
+        isProcessing: false,
+        activityStatus: { type: 'error', message: error.message },
+      });
       if (isActiveRef.current) {
         useAgentStore.getState().setError(error.message);
       }
