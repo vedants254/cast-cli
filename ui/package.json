@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "browser": "agent-browser",
+    "browser:install": "agent-browser install",
+    "browser:open": "agent-browser open http://127.0.0.1:5176"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.93",
@@ -38,6 +41,7 @@
     "@types/react-dom": "^18.3.1",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@vitejs/plugin-react": "^4.3.3",
+    "agent-browser": "^0.31.1",
     "eslint": "^9.13.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.13",

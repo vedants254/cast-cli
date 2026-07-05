@@ -197,23 +197,6 @@ export default function CodePanel() {
       return (
         <div className="cp-markdown">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{displayContent}</ReactMarkdown>
-          <style>{`
-            .cp-markdown { color: var(--text); font-size: 13px; line-height: 1.6; }
-            .cp-markdown p { margin: 0 0 1em; }
-            .cp-markdown p:last-child { margin-bottom: 0; }
-            .cp-markdown pre { background: var(--code-bg); padding: 12px; border-radius: 4px; overflow: auto; font-size: 12px; border: 1px solid var(--tool-border); margin: 1em 0; }
-            .cp-markdown code { background: var(--hover-bg); padding: 0.1em 0.4em; border-radius: 4px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; }
-            .cp-markdown pre code { background: transparent; padding: 0; }
-            .cp-markdown a { color: var(--accent-yellow); text-decoration: none; }
-            .cp-markdown a:hover { text-decoration: underline; }
-            .cp-markdown ul, .cp-markdown ol { padding-left: 1.5rem; margin: 0.75em 0; }
-            .cp-markdown li { margin-bottom: 0.4em; }
-            .cp-markdown table { border-collapse: collapse; width: 100%; margin: 1.5em 0; font-size: 12px; }
-            .cp-markdown th { border-bottom: 2px solid var(--border-hover); text-align: left; padding: 0.5rem; font-weight: 600; }
-            .cp-markdown td { border-bottom: 1px solid var(--tool-border); padding: 0.5rem; }
-            .cp-markdown h1, .cp-markdown h2, .cp-markdown h3, .cp-markdown h4 { margin: 2em 0 0.75em; font-weight: 600; }
-            .cp-markdown blockquote { border-left: 3px solid var(--accent-yellow); padding-left: 1rem; margin: 1em 0; color: var(--muted-text); }
-          `}</style>
         </div>
       );
     }

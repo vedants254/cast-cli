@@ -124,14 +124,6 @@ export default function SessionSidebar({ onClose }: SessionSidebarProps) {
 
       {/* Session list */}
       <div style={{ flex: 1, overflow: 'auto', padding: '4px 6px' }} className="sidebar-scroll">
-        <style>{`
-          .sidebar-scroll::-webkit-scrollbar { width: 4px; }
-          .sidebar-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
-          .session-item .session-delete { opacity: 0; transition: opacity 0.12s; }
-          .session-item:hover .session-delete,
-          .session-item:focus-within .session-delete { opacity: 1; }
-        `}</style>
-
         {sessions.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '64px 24px', gap: 8 }}>
             <ChatCircle size={24} style={{ color: 'var(--muted-text)', opacity: 0.2 }} />

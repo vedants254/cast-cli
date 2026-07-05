@@ -134,11 +134,6 @@ export default function ChatInput({
 
   return (
     <div style={{ paddingBottom: 20, paddingTop: 8, position: 'relative', zIndex: 10 }}>
-      <style>{`
-        .composer:focus-within { border-color: var(--border-hover) !important; box-shadow: var(--shadow-1), var(--focus); }
-        .composer textarea::placeholder { color: var(--muted-text); opacity: 0.5; }
-        .model-trigger:hover { background: var(--hover-bg); border-color: var(--border-hover); }
-      `}</style>
       <div style={{ maxWidth: 840, margin: '0 auto', width: '100%', padding: '0 8px' }}>
         <div
           className="composer"

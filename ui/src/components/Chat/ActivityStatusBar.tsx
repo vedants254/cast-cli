@@ -16,7 +16,7 @@ function formatResearchStatus(raw: string): string {
   const s = raw.replace(/^▸\s*/, '');
   const jsonStart = s.indexOf('{');
   const toolName = jsonStart > 0 ? s.slice(0, jsonStart).trim() : s.trim();
-  let args: Record<string, string> = {};
+  const args: Record<string, string> = {};
   if (jsonStart > 0) {
     const jsonStr = s.slice(jsonStart);
     try {
@@ -126,13 +126,6 @@ export default function ActivityStatusBar() {
       >
         {label}{activityStatus.type !== 'cancelled' && '...'}
       </span>
-      <style>{`
-        @keyframes shimmer {
-          0% { background-position: -100% center; }
-          50% { background-position: 200% center; }
-          100% { background-position: -100% center; }
-        }
-      `}</style>
     </div>
   );
 }
