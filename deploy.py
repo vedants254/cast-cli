@@ -4,9 +4,9 @@ Usage::
 
     modal deploy deploy.py
 
-The container is pinned to one instance (min_containers=1, max_containers=1)
-because the backend keeps per-session agent state in process memory.
-Horizontal scaling requires moving session state to a shared store first.
+The container defaults to one instance because session state still lives mostly
+in process memory. Override CAST_MODAL_MIN_CONTAINERS / CAST_MODAL_MAX_CONTAINERS
+only when running with shared session state.
 
 Secrets come from a single ``modal.Secret`` named ``cast-secrets``::
 
@@ -19,12 +19,16 @@ Secrets come from a single ``modal.Secret`` named ``cast-secrets``::
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import modal
 
 PROJECT_ROOT = Path(__file__).parent
 STATIC_DIR = PROJECT_ROOT / "app" / "static"
+MIN_CONTAINERS = int(os.environ.get("CAST_MODAL_MIN_CONTAINERS", "1"))
+MAX_CONTAINERS = int(os.environ.get("CAST_MODAL_MAX_CONTAINERS", "1"))
+SCALEDOWN_WINDOW = int(os.environ.get("CAST_MODAL_SCALEDOWN_WINDOW", str(60 * 20)))
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -51,10 +55,10 @@ secrets = [modal.Secret.from_name("cast-secrets")]
 @app.function(
     image=image,
     secrets=secrets,
-    min_containers=1,
-    max_containers=1,
+    min_containers=MIN_CONTAINERS,
+    max_containers=MAX_CONTAINERS,
     timeout=60 * 60,
-    scaledown_window=60 * 20,
+    scaledown_window=SCALEDOWN_WINDOW,
 )
 @modal.concurrent(max_inputs=100)
 @modal.asgi_app()
