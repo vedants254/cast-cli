@@ -70,10 +70,14 @@ class Session:
         tool_router=None,
         context_manager: ContextManager | None = None,
         hf_token: str | None = None,
+        user_id: str = "dev",
+        env_overrides: dict[str, str] | None = None,
         local_mode: bool = False,
         stream: bool = True,
     ):
         self.hf_token: Optional[str] = hf_token
+        self.user_id = user_id
+        self.env_overrides = env_overrides or {}
         self.tool_router = tool_router
         self.stream = stream
         tool_specs = tool_router.get_tool_specs_for_llm() if tool_router else []
@@ -85,6 +89,7 @@ class Session:
             untouched_messages=5,
             tool_specs=tool_specs,
             hf_token=hf_token,
+            user_id=user_id,
             local_mode=local_mode,
         )
         self.event_queue = event_queue

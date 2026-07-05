@@ -80,12 +80,14 @@ class ContextManager:
         tool_specs: list[dict[str, Any]] | None = None,
         prompt_file_suffix: str = "system_prompt_v3.yaml",
         hf_token: str | None = None,
+        user_id: str = "dev",
         local_mode: bool = False,
     ):
         self.system_prompt = self._load_system_prompt(
             tool_specs or [],
             prompt_file_suffix="system_prompt_v3.yaml",
             hf_token=hf_token,
+            user_id=user_id,
             local_mode=local_mode,
         )
         self.max_context = max_context - 10000
@@ -99,6 +101,7 @@ class ContextManager:
         tool_specs: list[dict[str, Any]],
         prompt_file_suffix: str = "system_prompt_v3.yaml",
         hf_token: str | None = None,
+        user_id: str = "dev",
         local_mode: bool = False,
     ):
         """Load and render the system prompt from YAML file with Jinja2"""
@@ -145,11 +148,17 @@ class ContextManager:
 
         rules_path = Path(__file__).parent.parent / "prompts" / "agent_rules.md"
         agent_rules = rules_path.read_text() if rules_path.exists() else ""
+        try:
+            from agent.skills.registry import format_available_skills
+            skills_block = format_available_skills(user_id)
+        except Exception:
+            skills_block = ""
 
         return (
             f"{static_prompt}"
             f"{ORCHESTRATOR_PROMPT_ADDITION}\n\n"
             f"{agent_rules}\n\n"
+            f"{skills_block}\n\n"
             f"[Session context: Date={current_date}, Time={current_time}, "
             f"Timezone={current_timezone}, User={hf_user_info}, "
             f"Tools={len(tool_specs)}]"

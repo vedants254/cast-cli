@@ -19,6 +19,7 @@ from agent.core.tools import ToolRouter
 try:
     from app.db import get_db
     from app.models_db import SessionRecord
+    from app.secret_store import get_user_secret_values
     _DB_AVAILABLE = True
 except ImportError:
     _DB_AVAILABLE = False
@@ -219,6 +220,12 @@ class SessionManager:
         # Create queues for this session
         submission_queue: asyncio.Queue = asyncio.Queue()
         event_queue: asyncio.Queue = asyncio.Queue()
+        env_overrides: dict[str, str] = {}
+        if _DB_AVAILABLE:
+            try:
+                env_overrides = await get_user_secret_values(user_id)
+            except Exception as e:
+                logger.warning("Failed to load user secrets for session: %s", e)
 
         # Run blocking constructors in a thread to keep the event loop responsive.
         # Without this, session/tool initialization can block HTTP/SSE handling.
@@ -236,6 +243,8 @@ class SessionManager:
                 config=self.config,
                 tool_router=tool_router,
                 hf_token=hf_token,
+                user_id=user_id,
+                env_overrides=env_overrides,
             )
             elapsed = _time.monotonic() - t0
             logger.info(

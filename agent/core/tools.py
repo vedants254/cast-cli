@@ -47,6 +47,7 @@ from agent.tools.hf_repo_git_tool import (
 )
 from agent.tools.papers_tool import HF_PAPERS_TOOL_SPEC, hf_papers_handler
 from agent.tools.plan_tool import PLAN_TOOL_SPEC, plan_tool_handler
+from agent.tools.skill_tool import READ_SKILL_TOOL_SPEC, read_skill_handler
 
 # NOTE: Private HF repo tool disabled - replaced by hf_repo_files and hf_repo_git
 # from agent.tools.private_hf_repo_tools import (
@@ -352,6 +353,12 @@ def create_builtin_tools(
             description=PLAN_TOOL_SPEC["description"],
             parameters=PLAN_TOOL_SPEC["parameters"],
             handler=plan_tool_handler,
+        ),
+        ToolSpec(
+            name=READ_SKILL_TOOL_SPEC["name"],
+            description=READ_SKILL_TOOL_SPEC["description"],
+            parameters=READ_SKILL_TOOL_SPEC["parameters"],
+            handler=read_skill_handler,
         ),
         # NOTE: the jobs tool (hf_jobs) is registered below by the
         # compute_backend registry.

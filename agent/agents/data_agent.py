@@ -17,6 +17,7 @@ DATA_TOOL_NAMES = {
     "web_search_exa",
     "crawling",
     "plan_tool",
+    "read_skill",
 }
 
 

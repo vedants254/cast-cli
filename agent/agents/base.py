@@ -107,7 +107,13 @@ class BaseSubAgent:
     async def _run_with_review(
         self, task_packet: TaskPacket, session: Session
     ) -> AgentReport:
-        system_prompt = f"{_AGENT_RULES}\n\n{self.config.system_prompt}" if _AGENT_RULES else self.config.system_prompt
+        try:
+            from agent.skills.registry import format_available_skills
+            skills_block = format_available_skills(getattr(session, "user_id", "dev"))
+        except Exception:
+            skills_block = ""
+        prompt_parts = [part for part in (_AGENT_RULES, skills_block, self.config.system_prompt) if part]
+        system_prompt = "\n\n".join(prompt_parts)
         messages: list[Message] = [
             Message(role="system", content=system_prompt),
         ]

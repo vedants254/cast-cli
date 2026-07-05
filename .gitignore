@@ -67,7 +67,7 @@ session_logs/
 cast.db
 app/cast.db
 hf-agent-leaderboard/
-skills/
+/skills/
 .claude/
 *.jsonl
 *.csv

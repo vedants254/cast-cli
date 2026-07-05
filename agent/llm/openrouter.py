@@ -109,6 +109,10 @@ def get_openrouter_client(api_key: str | None = None) -> AsyncOpenAI:
     return AsyncOpenAI(base_url=OPENROUTER_BASE_URL, api_key=key)
 
 
+def _session_api_key(session) -> str | None:
+    return getattr(session, "env_overrides", {}).get("OPENROUTER_API_KEY")
+
+
 def _extra_headers() -> dict[str, str] | None:
     headers: dict[str, str] = {}
     referer = os.environ.get("OPENROUTER_HTTP_REFERER")
@@ -156,7 +160,7 @@ async def _retry_llm_call(session, fn):
 async def _call_llm_streaming(session, messages, tools) -> LLMResult:
     from agent.core.session import Event
 
-    client = get_openrouter_client()
+    client = get_openrouter_client(_session_api_key(session))
     stream = await _retry_llm_call(
         session,
         lambda: client.chat.completions.create(
@@ -230,7 +234,7 @@ async def _call_llm_streaming(session, messages, tools) -> LLMResult:
 async def _call_llm_non_streaming(session, messages, tools) -> LLMResult:
     from agent.core.session import Event
 
-    client = get_openrouter_client()
+    client = get_openrouter_client(_session_api_key(session))
     response = await _retry_llm_call(
         session,
         lambda: client.chat.completions.create(

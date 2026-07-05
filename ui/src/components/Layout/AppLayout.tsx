@@ -1,5 +1,5 @@
 import { useCallback, useRef, useEffect, useState } from 'react';
-import { List, CaretLeft, Moon, Sun, Export } from 'phosphor-react';
+import { List, CaretLeft, Moon, Sun, Export, Key, BookOpen } from 'phosphor-react';
 
 import { useSessionStore } from '@/store/sessionStore';
 import { useAgentStore } from '@/store/agentStore';
@@ -8,6 +8,8 @@ import SessionSidebar from '@/components/SessionSidebar/SessionSidebar';
 import SessionChat from '@/components/SessionChat';
 import CodePanel from '@/components/CodePanel/CodePanel';
 import WelcomeScreen from '@/components/WelcomeScreen/WelcomeScreen';
+import SecretsPanel from '@/components/Settings/SecretsPanel';
+import SkillsPanel from '@/components/Settings/SkillsPanel';
 import { apiFetch } from '@/utils/api';
 
 const DRAWER_WIDTH = 272;
@@ -65,6 +67,7 @@ export default function AppLayout() {
 
   const isMobile = useIsMobile();
   const [showExpiredToast, setShowExpiredToast] = useState(false);
+  const [settingsPanel, setSettingsPanel] = useState<'secrets' | 'skills' | null>(null);
   const disconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isResizing = useRef(false);
 
@@ -283,6 +286,34 @@ export default function AppLayout() {
             </button>
           )}
           <button
+            title="Secrets"
+            onClick={() => setSettingsPanel('secrets')}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
+              display: 'flex', alignItems: 'center',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
+          >
+            <Key size={16} />
+          </button>
+          <button
+            title="Skills"
+            onClick={() => setSettingsPanel('skills')}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: 6, borderRadius: 6, color: 'var(--muted-text)',
+              display: 'flex', alignItems: 'center',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--muted-text)')}
+          >
+            <BookOpen size={16} />
+          </button>
+          <button
             onClick={toggleTheme}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
@@ -379,6 +410,9 @@ export default function AppLayout() {
           )}
         </div>
       </Toast>
+
+      {settingsPanel === 'secrets' && <SecretsPanel onClose={() => setSettingsPanel(null)} />}
+      {settingsPanel === 'skills' && <SkillsPanel onClose={() => setSettingsPanel(null)} />}
     </div>
   );
 }

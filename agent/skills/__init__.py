@@ -1,0 +1,2 @@
+"""User skill registry helpers."""
+

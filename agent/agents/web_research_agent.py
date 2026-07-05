@@ -14,6 +14,7 @@ WEB_RESEARCH_TOOL_NAMES = {
     "github_find_examples",
     "github_read_file",
     "plan_tool",
+    "read_skill",
 }
 
 

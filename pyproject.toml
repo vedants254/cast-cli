@@ -40,6 +40,7 @@ dependencies = [
     "modal>=0.66",
     "greenlet>=3.5.1",
     "structlog>=25.5.0",
+    "cryptography>=46.0.3",
 ]
 
 [project.optional-dependencies]

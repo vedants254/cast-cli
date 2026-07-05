@@ -18,6 +18,7 @@ RESEARCH_TOOL_NAMES = {
     "github_read_file",
     "hf_inspect_dataset",
     "hf_repo_files",
+    "read_skill",
 }
 
 

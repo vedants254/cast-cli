@@ -12,6 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from app.routes.agent import router as agent_router
 from app.routes.auth import router as auth_router
+from app.routes.secrets import router as secrets_router
+from app.routes.skills import router as skills_router
 from app.db import init_db
 from app.telemetry import setup_otel
 
@@ -92,6 +94,8 @@ app.add_middleware(
 # Include routers
 app.include_router(agent_router)
 app.include_router(auth_router)
+app.include_router(secrets_router)
+app.include_router(skills_router)
 
 
 @app.get("/api")

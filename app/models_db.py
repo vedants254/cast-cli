@@ -37,3 +37,27 @@ class ToolCallRecord(SQLModel, table=True):  # type: ignore[call-arg]
     output: str = Field(default="{}")  # JSON string
     success: bool = Field(default=True)
     duration_ms: int = Field(default=0)
+
+
+class SecretRecord(SQLModel, table=True):  # type: ignore[call-arg]
+    __tablename__ = "secrets"  # type: ignore[assignment]
+
+    id: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    name: str = Field(index=True)
+    value_ciphertext: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SkillRecord(SQLModel, table=True):  # type: ignore[call-arg]
+    __tablename__ = "skills"  # type: ignore[assignment]
+
+    id: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    name: str = Field(index=True)
+    description: str = Field(default="")
+    body: str = Field(default="")
+    enabled: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
